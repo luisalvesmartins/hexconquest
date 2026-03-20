@@ -5,1051 +5,954 @@
 <title>Hex Conquest</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+  :root { --gold:#f0c040; --bg:#1a1208; --panel:#261a08; --border:#8b6340; --text:#f5e6c8; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'Crimson Text',serif; min-height:100vh; overflow-x:auto; }
+  #header { display:flex; align-items:center; justify-content:center; position:relative; padding:10px 16px 6px; border-bottom:2px solid var(--border); background:linear-gradient(180deg,#2a1a04 0%,var(--bg) 100%); }
+  #header h1 { font-family:'Cinzel',serif; font-size:1.8rem; color:var(--gold); letter-spacing:6px; text-shadow:0 0 20px rgba(240,192,64,0.4); }
+  #lang-switcher { position:absolute; right:16px; display:flex; gap:4px; align-items:center; }
+  .lang-btn { background:rgba(139,99,64,0.2); border:1px solid var(--border); color:var(--text); font-family:'Cinzel',serif; font-size:0.7rem; padding:4px 8px; border-radius:4px; cursor:pointer; letter-spacing:1px; transition:all 0.2s; opacity:0.6; }
+  .lang-btn:hover { opacity:1; background:rgba(139,99,64,0.4); }
+  .lang-btn.active { opacity:1; border-color:var(--gold); color:var(--gold); background:rgba(240,192,64,0.1); }
+  #main { display:flex; align-items:flex-start; gap:12px; padding:10px 12px; }
+  #board-container { flex:1; overflow:auto; position:relative; }
+  #board-svg { display:block; }
+  /* Animation canvas sits exactly over the SVG */
+  #anim-canvas { position:absolute; top:0; left:0; pointer-events:none; }
+  #panel { width:248px; min-width:230px; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; display:flex; flex-direction:column; gap:10px; font-size:1rem; }
+  .panel-section { border-bottom:1px solid rgba(139,99,64,0.4); padding-bottom:8px; }
+  .panel-title { font-family:'Cinzel',serif; font-size:0.78rem; color:var(--gold); letter-spacing:2px; margin-bottom:6px; text-transform:uppercase; }
+  #cpu-section { display:flex; flex-direction:column; gap:6px; }
+  #cpu-mode-row { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  .mode-btn { flex:1; padding:5px 4px; border:1px solid var(--border); background:rgba(139,99,64,0.15); color:var(--text); font-family:'Cinzel',serif; font-size:0.65rem; letter-spacing:0.5px; cursor:pointer; border-radius:4px; transition:all 0.2s; opacity:0.65; text-align:center; }
+  .mode-btn:hover { opacity:1; background:rgba(139,99,64,0.35); }
+  .mode-btn.active { opacity:1; border-color:var(--gold); color:var(--gold); background:rgba(240,192,64,0.12); }
+  .mode-btn.active.cpu1 { border-color:#81c784; color:#81c784; background:rgba(129,199,132,0.1); }
+  .mode-btn.active.cpu2 { border-color:#ffb74d; color:#ffb74d; background:rgba(255,183,77,0.1); }
+  .mode-btn.active.cpu3 { border-color:#ef9a9a; color:#ef9a9a; background:rgba(239,154,154,0.1); }
+  #cpu-thinking { display:none; text-align:center; font-style:italic; font-size:0.82rem; color:#ef9a9a; animation:pulse 1s infinite alternate; }
+  @keyframes pulse { from{opacity:0.5} to{opacity:1} }
+  .score-row { display:flex; justify-content:space-between; align-items:center; margin:3px 0; font-size:0.88rem; }
+  .score-blue { color:#64b5f6; font-weight:600; }
+  .score-red { color:#ef9a9a; font-weight:600; }
+  #turn-indicator { text-align:center; padding:8px; border-radius:6px; font-family:'Cinzel',serif; font-size:0.82rem; letter-spacing:1px; transition:all 0.3s; }
+  #turn-indicator.blue-turn { background:rgba(21,101,192,0.3); border:1px solid #1565c0; color:#64b5f6; }
+  #turn-indicator.red-turn { background:rgba(183,28,28,0.3); border:1px solid #b71c1c; color:#ef9a9a; }
+  #turn-indicator.red-cpu { background:rgba(183,28,28,0.2); border:1px dashed #b71c1c; color:#ef9a9a; }
+  #phase-display { text-align:center; font-style:italic; font-size:0.88rem; color:var(--gold); opacity:0.9; margin-top:4px; }
+  #log { font-size:0.8rem; max-height:160px; overflow-y:auto; color:rgba(245,230,200,0.8); line-height:1.5; }
+  #log .log-entry { padding:2px 0; border-bottom:1px solid rgba(139,99,64,0.2); }
+  #log .log-blue { color:#90caf9; } #log .log-red { color:#ef9a9a; }
+  #log .log-combat { color:#ffcc80; } #log .log-win { color:#a5d6a7; font-weight:600; }
+  #log .log-cpu { color:#ce93d8; font-style:italic; }
+  .btn { width:100%; padding:8px; border:1px solid var(--border); background:rgba(139,99,64,0.2); color:var(--text); font-family:'Cinzel',serif; font-size:0.75rem; letter-spacing:1px; cursor:pointer; border-radius:4px; transition:all 0.2s; }
+  .btn:hover { background:rgba(139,99,64,0.4); }
+  .btn.primary { border-color:var(--gold); color:var(--gold); }
+  .btn.primary:hover { background:rgba(240,192,64,0.2); }
+  #legend { display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:0.78rem; }
+  .legend-item { display:flex; align-items:center; gap:5px; }
+  .legend-dot { width:12px; height:12px; border-radius:2px; flex-shrink:0; }
+  #msg-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:100; align-items:center; justify-content:center; }
+  #msg-overlay.show { display:flex; }
+  #msg-box { background:var(--panel); border:2px solid var(--gold); border-radius:12px; padding:32px 40px; text-align:center; max-width:400px; }
+  #msg-box h2 { font-family:'Cinzel',serif; color:var(--gold); font-size:1.8rem; margin-bottom:12px; }
+  #msg-box p { font-size:1.1rem; margin-bottom:20px; }
+  #selected-info { font-size:0.88rem; min-height:55px; color:rgba(245,230,200,0.9); line-height:1.6; }
 
-  :root {
-    --plain: #7ab648;
-    --plain-dark: #5a9628;
-    --forest: #2d6a2d;
-    --forest-dark: #1a4a1a;
-    --mountain: #8b6340;
-    --mountain-dark: #6b4320;
-    --city: #c0392b;
-    --city-dark: #922b21;
-    --sea: #1a6ba0;
-    --sea-dark: #0e4d78;
-    --river: #4fc3f7;
-    --blue-piece: #1565c0;
-    --red-piece: #b71c1c;
-    --gold: #f0c040;
-    --bg: #1a1208;
-    --panel: #261a08;
-    --border: #8b6340;
-    --text: #f5e6c8;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Crimson Text', serif;
-    min-height: 100vh;
-    overflow-x: auto;
-  }
-
-  #header {
-    text-align: center;
-    padding: 12px 0 6px;
-    border-bottom: 2px solid var(--border);
-    background: linear-gradient(180deg, #2a1a04 0%, var(--bg) 100%);
-  }
-
-  #header h1 {
-    font-family: 'Cinzel', serif;
-    font-size: 2rem;
-    color: var(--gold);
-    letter-spacing: 6px;
-    text-shadow: 0 0 20px rgba(240,192,64,0.4);
-  }
-
-  #main {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px 12px;
-  }
-
-  #board-container {
-    flex: 1;
-    overflow: auto;
-  }
-
-  #board-svg {
-    display: block;
-  }
-
-  #panel {
-    width: 240px;
-    min-width: 220px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    font-size: 1rem;
-  }
-
-  .panel-section {
-    border-bottom: 1px solid rgba(139,99,64,0.4);
-    padding-bottom: 8px;
-  }
-
-  .panel-title {
-    font-family: 'Cinzel', serif;
-    font-size: 0.8rem;
-    color: var(--gold);
-    letter-spacing: 2px;
-    margin-bottom: 6px;
-    text-transform: uppercase;
-  }
-
-  .score-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: 3px 0;
-  }
-
-  .score-blue { color: #64b5f6; font-weight: 600; }
-  .score-red { color: #ef9a9a; font-weight: 600; }
-
-  #turn-indicator {
-    text-align: center;
-    padding: 8px;
-    border-radius: 6px;
-    font-family: 'Cinzel', serif;
-    font-size: 0.9rem;
-    letter-spacing: 1px;
-    transition: all 0.3s;
-  }
-
-  #turn-indicator.blue-turn { background: rgba(21,101,192,0.3); border: 1px solid #1565c0; color: #64b5f6; }
-  #turn-indicator.red-turn { background: rgba(183,28,28,0.3); border: 1px solid #b71c1c; color: #ef9a9a; }
-
-  #phase-display {
-    text-align: center;
-    font-style: italic;
-    font-size: 0.95rem;
-    color: var(--gold);
-    opacity: 0.9;
-  }
-
-  #log {
-    font-size: 0.85rem;
-    max-height: 180px;
-    overflow-y: auto;
-    color: rgba(245,230,200,0.8);
-    line-height: 1.5;
-  }
-
-  #log .log-entry {
-    padding: 2px 0;
-    border-bottom: 1px solid rgba(139,99,64,0.2);
-  }
-
-  #log .log-blue { color: #90caf9; }
-  #log .log-red { color: #ef9a9a; }
-  #log .log-combat { color: #ffcc80; }
-  #log .log-win { color: #a5d6a7; font-weight: 600; }
-
-  .btn {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid var(--border);
-    background: rgba(139,99,64,0.2);
-    color: var(--text);
-    font-family: 'Cinzel', serif;
-    font-size: 0.8rem;
-    letter-spacing: 1px;
-    cursor: pointer;
-    border-radius: 4px;
-    transition: all 0.2s;
-  }
-
-  .btn:hover { background: rgba(139,99,64,0.4); }
-  .btn.primary { border-color: var(--gold); color: var(--gold); }
-  .btn.primary:hover { background: rgba(240,192,64,0.2); }
-
-  #legend {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    font-size: 0.8rem;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .legend-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
-  #msg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.8);
-    z-index: 100;
-    align-items: center;
-    justify-content: center;
-  }
-
-  #msg-overlay.show { display: flex; }
-
-  #msg-box {
-    background: var(--panel);
-    border: 2px solid var(--gold);
-    border-radius: 12px;
-    padding: 32px 40px;
-    text-align: center;
-    max-width: 400px;
-  }
-
-  #msg-box h2 {
-    font-family: 'Cinzel', serif;
-    color: var(--gold);
-    font-size: 1.8rem;
-    margin-bottom: 12px;
-  }
-
-  #msg-box p { font-size: 1.1rem; margin-bottom: 20px; }
-
-  #selected-info {
-    font-size: 0.88rem;
-    min-height: 60px;
-    color: rgba(245,230,200,0.9);
-    line-height: 1.6;
-  }
+  /* Save/Load Modal */
+  #saveload-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:200; align-items:center; justify-content:center; }
+  #saveload-overlay.show { display:flex; }
+  #saveload-box { background:var(--panel); border:2px solid var(--border); border-radius:12px; padding:24px 28px; width:380px; max-width:95vw; }
+  #saveload-box h2 { font-family:'Cinzel',serif; color:var(--gold); font-size:1.2rem; letter-spacing:3px; margin-bottom:16px; text-align:center; }
+  #saveload-tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .sl-tab { flex:1; padding:6px; border:1px solid var(--border); background:rgba(139,99,64,0.15); color:var(--text); font-family:'Cinzel',serif; font-size:0.72rem; letter-spacing:1px; cursor:pointer; border-radius:4px; text-align:center; transition:all 0.2s; opacity:0.65; }
+  .sl-tab:hover { opacity:1; background:rgba(139,99,64,0.3); }
+  .sl-tab.active { opacity:1; border-color:var(--gold); color:var(--gold); background:rgba(240,192,64,0.1); }
+  #saveload-slots { display:flex; flex-direction:column; gap:7px; }
+  .sl-slot { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid rgba(139,99,64,0.4); border-radius:6px; background:rgba(0,0,0,0.25); transition:border-color 0.2s; }
+  .sl-slot:hover { border-color:var(--gold); }
+  .sl-slot-num { font-family:'Cinzel',serif; font-size:0.85rem; color:var(--gold); min-width:22px; text-align:center; }
+  .sl-slot-info { flex:1; min-width:0; }
+  .sl-slot-title { font-size:0.82rem; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sl-slot-meta { font-size:0.72rem; color:rgba(245,230,200,0.55); margin-top:1px; }
+  .sl-slot-empty { font-size:0.8rem; font-style:italic; color:rgba(245,230,200,0.35); }
+  .sl-act { padding:5px 10px; border:1px solid var(--border); background:rgba(139,99,64,0.2); color:var(--text); font-family:'Cinzel',serif; font-size:0.66rem; letter-spacing:0.5px; cursor:pointer; border-radius:4px; transition:all 0.2s; white-space:nowrap; }
+  .sl-act:hover { background:rgba(139,99,64,0.45); }
+  .sl-act.primary { border-color:var(--gold); color:var(--gold); }
+  .sl-act.primary:hover { background:rgba(240,192,64,0.18); }
+  .sl-act.danger { border-color:#e57373; color:#e57373; }
+  .sl-act.danger:hover { background:rgba(229,115,115,0.15); }
+  #saveload-close { margin-top:14px; width:100%; padding:7px; border:1px solid var(--border); background:rgba(139,99,64,0.15); color:var(--text); font-family:'Cinzel',serif; font-size:0.75rem; letter-spacing:1px; cursor:pointer; border-radius:4px; transition:all 0.2s; }
+  #saveload-close:hover { background:rgba(139,99,64,0.35); }
+  #saveload-toast { text-align:center; font-style:italic; font-size:0.82rem; color:#a5d6a7; min-height:1.2em; margin-top:8px; transition:opacity 0.4s; }
 </style>
 </head>
 <body>
-
 <div id="header">
   <h1>⚔ HEX CONQUEST ⚔</h1>
+  <div id="lang-switcher">
+    <button class="lang-btn active" data-lang="fr">FR</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="de">DE</button>
+    <button class="lang-btn" data-lang="pt">PT</button>
+  </div>
 </div>
-
 <div id="main">
   <div id="board-container">
     <svg id="board-svg"></svg>
+    <canvas id="anim-canvas"></canvas>
   </div>
   <div id="panel">
-    <div class="panel-section">
-      <div class="panel-title">Tour</div>
-      <div id="turn-indicator" class="blue-turn">JOUEUR BLEU</div>
-      <div id="phase-display">Phase de pose</div>
+    <div class="panel-section" id="cpu-section">
+      <div class="panel-title" data-i18n="cpuTitle"></div>
+      <div id="cpu-mode-row">
+        <button class="mode-btn active" data-mode="human" data-i18n="modeHuman"></button>
+        <button class="mode-btn cpu1" data-mode="cpu1" data-i18n="modeCpu1"></button>
+        <button class="mode-btn cpu2" data-mode="cpu2" data-i18n="modeCpu2"></button>
+        <button class="mode-btn cpu3" data-mode="cpu3" data-i18n="modeCpu3"></button>
+      </div>
+      <div id="cpu-thinking" data-i18n="cpuThinking"></div>
     </div>
     <div class="panel-section">
-      <div class="panel-title">Score</div>
-      <div class="score-row"><span class="score-blue">🔵 Bleu</span><span id="blue-cities">0</span> villes | <span id="blue-pieces">10</span> pièces</div>
-      <div class="score-row"><span class="score-red">🔴 Rouge</span><span id="red-cities">0</span> villes | <span id="red-pieces">10</span> pièces</div>
+      <div class="panel-title" data-i18n="turn"></div>
+      <div id="turn-indicator" class="blue-turn"></div>
+      <div id="phase-display"></div>
     </div>
     <div class="panel-section">
-      <div class="panel-title">Sélection</div>
-      <div id="selected-info">Cliquez sur une case pour placer ou sélectionner une pièce.</div>
-    </div>
-    <div class="panel-section">
-      <div id="action-btns" style="display:flex;flex-direction:column;gap:6px;">
-        <button class="btn primary" id="btn-end-turn">Fin de tour</button>
-        <button class="btn" id="btn-deselect">Désélectionner</button>
-        <button class="btn" id="btn-reset">Nouvelle partie</button>
+      <div class="panel-title" data-i18n="score"></div>
+      <div class="score-row">
+        <span class="score-blue">🔵 <span data-i18n="blue"></span></span>
+        <span><span id="blue-cities">0</span> <span data-i18n="cities"></span> | <span id="blue-pieces">10</span> <span data-i18n="pieces"></span></span>
+      </div>
+      <div class="score-row">
+        <span class="score-red">🔴 <span data-i18n="red"></span> <span id="cpu-badge" style="font-size:0.7rem;opacity:0.8"></span></span>
+        <span><span id="red-cities">0</span> <span data-i18n="cities"></span> | <span id="red-pieces">10</span> <span data-i18n="pieces"></span></span>
       </div>
     </div>
     <div class="panel-section">
-      <div class="panel-title">Légende</div>
+      <div class="panel-title" data-i18n="selection"></div>
+      <div id="selected-info"></div>
+    </div>
+    <div class="panel-section">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn primary" id="btn-end-turn" data-i18n="endTurn"></button>
+        <button class="btn" id="btn-deselect" data-i18n="deselect"></button>
+        <button class="btn" id="btn-saveload" data-i18n="saveLoad"></button>
+        <button class="btn" id="btn-reset" data-i18n="newGame"></button>
+      </div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title" data-i18n="legend"></div>
       <div id="legend">
-        <div class="legend-item"><div class="legend-dot" style="background:#7ab648"></div>Plaine (1pt)</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#c0392b"></div>Ville (2pts)</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#2d6a2d"></div>Forêt (3pts)</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#8b6340"></div>Montagne (4pts)</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#1a6ba0"></div>Mer</div>
-        <div class="legend-item"><div class="legend-dot" style="background:#4fc3f7"></div>Rivière</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7ab648"></div><span data-i18n="plain"></span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#c0392b"></div><span data-i18n="city"></span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2d6a2d"></div><span data-i18n="forest"></span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#8b6340"></div><span data-i18n="mountain"></span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1a6ba0"></div><span data-i18n="sea"></span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4fc3f7"></div><span data-i18n="river"></span></div>
       </div>
     </div>
     <div>
-      <div class="panel-title">Journal</div>
+      <div class="panel-title" data-i18n="journal"></div>
       <div id="log"></div>
     </div>
+  </div>
+</div>
+<div id="saveload-overlay">
+  <div id="saveload-box">
+    <h2 id="sl-title"></h2>
+    <div id="saveload-tabs">
+      <button class="sl-tab active" data-sltab="save" id="sl-tab-save"></button>
+      <button class="sl-tab" data-sltab="load" id="sl-tab-load"></button>
+    </div>
+    <div id="saveload-slots"></div>
+    <div id="saveload-toast"></div>
+    <button id="saveload-close" data-i18n="slClose"></button>
   </div>
 </div>
 
 <div id="msg-overlay">
   <div id="msg-box">
-    <h2 id="msg-title">Victoire!</h2>
+    <h2 id="msg-title"></h2>
     <p id="msg-body"></p>
-    <button class="btn primary" onclick="resetGame()">Rejouer</button>
+    <button class="btn primary" id="btn-replay" onclick="resetGame()" data-i18n="replay"></button>
   </div>
 </div>
 
 <script>
-// ===================== BOARD DEFINITION =====================
-// COLS=17, ROWS=15, offset hex grid
-// Terrain: P=plain, F=forest, M=mountain, C=city, S=sea, R=river(plain+river edge)
-// We'll define a hand-crafted map with a variety of terrain
+// ===================== I18N =====================
+const LANGS = {
+  fr:{turn:'Tour',score:'Score',blue:'Bleu',red:'Rouge',cities:'villes',pieces:'pièces',selection:'Sélection',endTurn:'Fin de tour',deselect:'Désélectionner',newGame:'Nouvelle partie',replay:'Rejouer',legend:'Légende',journal:'Journal',plain:'Plaine (1pt)',city:'Ville (2pts)',forest:'Forêt (3pts)',mountain:'Montagne (4pts)',sea:'Mer',river:'Rivière',playerBlue:'JOUEUR BLEU',playerRed:'JOUEUR ROUGE',playerRedCpu:lv=>`CPU • NIV.${lv}`,cpuTitle:'Joueur Rouge',modeHuman:'Humain',modeCpu1:'CPU ①',modeCpu2:'CPU ②',modeCpu3:'CPU ③',cpuThinking:'🤖 IA réfléchit…',cpuBadge:lv=>`🤖 Niv.${lv}`,phaseRetreat:'⚠ Choisissez un recul!',phasePlacement:n=>`Pose : ${n} pièce(s) restante(s)`,phaseMovement:'Phase de déplacement',infoRetreat:'<strong style="color:#ff9800">⚠ Retraite!</strong><br>Cliquez sur une case en surbrillance.',infoPlacementIdle:'Cliquez sur une case libre pour poser une pièce.<br><em>Max 4 villes pendant la pose.</em>',infoMovementIdle:'Cliquez sur votre pièce pour la sélectionner, puis sur la destination.',infoTile:'Case',infoCost:'coût',infoCombat:'Valeur combat',infoPoints:'Points restants',infoMoved:'A déjà bougé',terrainNames:['mer','plaine','ville','forêt','montagne'],logInvalidPlacement:'❌ Placement invalide',logImmediateContact:'⚔ Contact immédiat!',logEliminated:p=>`💀 Pièce ${p} éliminée!`,logRetreatImpossible:'💀 Recul impossible, éliminée!',logAutoRetreat:'↩ Recul automatique',logPlace:(p,r,c,tn)=>`${p==='blue'?'🔵 Bleu':'🔴 Rouge'} pose en (${r},${c}) [${tn}]`,logMovementStart:p=>`--- Tour ${p==='blue'?'BLEU':'ROUGE'} ---`,logMove:(p,r1,c1,r2,c2,tn)=>`${p==='blue'?'🔵':'🔴'} (${r1},${c1})→(${r2},${c2}) [${tn}]`,logRetreatTo:(r,c)=>`↩ Recul vers (${r},${c})`,logCombat:(n,a,d,ratio)=>`⚔ Combat: ${n} vs 1, force ${a}/${d} → ${ratio}/1`,logMovPhaseStart:'🎮 Phase de déplacement! Bleu joue.',logNewGame:'🎮 Nouvelle partie! Bleu place en premier.',logWelcome:'🎮 Bienvenue! Bleu place en premier. Max 4 villes.',logAlreadyMoved:'❌ Cette pièce a déjà bougé ce tour',logNotYourTurn:'❌ Ce n\'est pas votre tour',logNotReachable:'❌ Case inaccessible',logResolveRetreatFirst:'❌ Résolvez le recul d\'abord!',logCpuPlacement:(r,c,tn)=>`🤖 CPU pose en (${r},${c}) [${tn}]`,logCpuMove:(r1,c1,r2,c2,tn)=>`🤖 CPU (${r1},${c1})→(${r2},${c2}) [${tn}]`,logCpuPass:'🤖 CPU passe son tour',victoryTitle:p=>`Victoire ${p}!`,victoryElim:p=>`Toutes les pièces ${p} sont éliminées!`,victoryCities:(p,n)=>`${p} occupe ${n} villes!`,playerBlueLabel:'Bleu',playerRedLabel:'Rouge',playerBluePiecesLabel:'bleues',playerRedPiecesLabel:'rouges',
+    saveLoad:'Sauvegarder / Charger',slTitle:'Parties sauvegardées',slTabSave:'💾 Sauvegarder',slTabLoad:'📂 Charger',slSave:'Sauvegarder',slLoad:'Charger',slDelete:'Supprimer',slClose:'Fermer',slEmpty:'Emplacement vide',slSaved:'✅ Partie sauvegardée!',slLoaded:'✅ Partie chargée!',slDeleted:'🗑 Emplacement vidé.',slConfirmDelete:'Supprimer cette sauvegarde?',
+    slMeta:(turn,phase,bc,rc)=>`Tour: ${turn==='blue'?'Bleu':'Rouge'} • ${phase==='placement'?'Pose':phase==='movement'?'Mouvement':'?'} • 🔵${bc} 🔴${rc} villes`},
+  en:{turn:'Turn',score:'Score',blue:'Blue',red:'Red',cities:'cities',pieces:'pieces',selection:'Selection',endTurn:'End Turn',deselect:'Deselect',newGame:'New Game',replay:'Play Again',legend:'Legend',journal:'Log',plain:'Plain (1pt)',city:'City (2pts)',forest:'Forest (3pts)',mountain:'Mountain (4pts)',sea:'Sea',river:'River',playerBlue:'BLUE PLAYER',playerRed:'RED PLAYER',playerRedCpu:lv=>`CPU • LV.${lv}`,cpuTitle:'Red Player',modeHuman:'Human',modeCpu1:'CPU ①',modeCpu2:'CPU ②',modeCpu3:'CPU ③',cpuThinking:'🤖 AI thinking…',cpuBadge:lv=>`🤖 Lv.${lv}`,phaseRetreat:'⚠ Choose a retreat!',phasePlacement:n=>`Placement: ${n} piece(s) left`,phaseMovement:'Movement phase',infoRetreat:'<strong style="color:#ff9800">⚠ Retreat!</strong><br>Click a highlighted hex to retreat.',infoPlacementIdle:'Click an empty hex to place a piece.<br><em>Max 4 cities during placement.</em>',infoMovementIdle:'Click your piece to select it, then click the destination.',infoTile:'Tile',infoCost:'cost',infoCombat:'Combat value',infoPoints:'Points left',infoMoved:'Already moved',terrainNames:['sea','plain','city','forest','mountain'],logInvalidPlacement:'❌ Invalid placement',logImmediateContact:'⚔ Immediate contact!',logEliminated:p=>`💀 ${p} piece eliminated!`,logRetreatImpossible:'💀 Retreat impossible, eliminated!',logAutoRetreat:'↩ Auto retreat',logPlace:(p,r,c,tn)=>`${p==='blue'?'🔵 Blue':'🔴 Red'} places at (${r},${c}) [${tn}]`,logMovementStart:p=>`--- ${p==='blue'?'BLUE':'RED'} Turn ---`,logMove:(p,r1,c1,r2,c2,tn)=>`${p==='blue'?'🔵':'🔴'} (${r1},${c1})→(${r2},${c2}) [${tn}]`,logRetreatTo:(r,c)=>`↩ Retreat to (${r},${c})`,logCombat:(n,a,d,ratio)=>`⚔ Combat: ${n} vs 1, force ${a}/${d} → ${ratio}/1`,logMovPhaseStart:'🎮 Movement phase! Blue plays.',logNewGame:'🎮 New game! Blue places first.',logWelcome:'🎮 Welcome! Blue places first. Max 4 cities.',logAlreadyMoved:'❌ This piece already moved this turn',logNotYourTurn:'❌ Not your turn',logNotReachable:'❌ Hex not reachable',logResolveRetreatFirst:'❌ Resolve the retreat first!',logCpuPlacement:(r,c,tn)=>`🤖 CPU places at (${r},${c}) [${tn}]`,logCpuMove:(r1,c1,r2,c2,tn)=>`🤖 CPU (${r1},${c1})→(${r2},${c2}) [${tn}]`,logCpuPass:'🤖 CPU passes',victoryTitle:p=>`${p} Victory!`,victoryElim:p=>`All ${p} pieces eliminated!`,victoryCities:(p,n)=>`${p} occupies ${n} cities!`,playerBlueLabel:'Blue',playerRedLabel:'Red',playerBluePiecesLabel:'blue',playerRedPiecesLabel:'red',
+    saveLoad:'Save / Load',slTitle:'Saved Games',slTabSave:'💾 Save',slTabLoad:'📂 Load',slSave:'Save',slLoad:'Load',slDelete:'Delete',slClose:'Close',slEmpty:'Empty slot',slSaved:'✅ Game saved!',slLoaded:'✅ Game loaded!',slDeleted:'🗑 Slot cleared.',slConfirmDelete:'Delete this save?',
+    slMeta:(turn,phase,bc,rc)=>`Turn: ${turn==='blue'?'Blue':'Red'} • ${phase==='placement'?'Placement':phase==='movement'?'Movement':'?'} • 🔵${bc} 🔴${rc} cities`},
+  es:{turn:'Turno',score:'Puntuación',blue:'Azul',red:'Rojo',cities:'ciudades',pieces:'piezas',selection:'Selección',endTurn:'Fin de turno',deselect:'Deseleccionar',newGame:'Nueva partida',replay:'Jugar de nuevo',legend:'Leyenda',journal:'Registro',plain:'Llanura (1pt)',city:'Ciudad (2pts)',forest:'Bosque (3pts)',mountain:'Montaña (4pts)',sea:'Mar',river:'Río',playerBlue:'JUGADOR AZUL',playerRed:'JUGADOR ROJO',playerRedCpu:lv=>`CPU • NIV.${lv}`,cpuTitle:'Jugador Rojo',modeHuman:'Humano',modeCpu1:'CPU ①',modeCpu2:'CPU ②',modeCpu3:'CPU ③',cpuThinking:'🤖 IA pensando…',cpuBadge:lv=>`🤖 Niv.${lv}`,phaseRetreat:'⚠ ¡Elige retirada!',phasePlacement:n=>`Colocación: ${n} pieza(s) restante(s)`,phaseMovement:'Fase de movimiento',infoRetreat:'<strong style="color:#ff9800">⚠ ¡Retirada!</strong><br>Haz clic en una casilla resaltada.',infoPlacementIdle:'Haz clic en una casilla libre para colocar.<br><em>Máx. 4 ciudades en la colocación.</em>',infoMovementIdle:'Haz clic en tu pieza para seleccionarla, luego en el destino.',infoTile:'Casilla',infoCost:'coste',infoCombat:'Valor de combate',infoPoints:'Puntos restantes',infoMoved:'Ya se ha movido',terrainNames:['mar','llanura','ciudad','bosque','montaña'],logInvalidPlacement:'❌ Colocación inválida',logImmediateContact:'⚔ ¡Contacto inmediato!',logEliminated:p=>`💀 ¡Pieza ${p} eliminada!`,logRetreatImpossible:'💀 Retirada imposible, ¡eliminada!',logAutoRetreat:'↩ Retirada automática',logPlace:(p,r,c,tn)=>`${p==='blue'?'🔵 Azul':'🔴 Rojo'} coloca en (${r},${c}) [${tn}]`,logMovementStart:p=>`--- Turno ${p==='blue'?'AZUL':'ROJO'} ---`,logMove:(p,r1,c1,r2,c2,tn)=>`${p==='blue'?'🔵':'🔴'} (${r1},${c1})→(${r2},${c2}) [${tn}]`,logRetreatTo:(r,c)=>`↩ Retirada a (${r},${c})`,logCombat:(n,a,d,ratio)=>`⚔ Combate: ${n} vs 1, fuerza ${a}/${d} → ${ratio}/1`,logMovPhaseStart:'🎮 ¡Fase de movimiento! Azul juega.',logNewGame:'🎮 ¡Nueva partida! Azul coloca primero.',logWelcome:'🎮 ¡Bienvenido! Azul coloca primero. Máx. 4 ciudades.',logAlreadyMoved:'❌ Esta pieza ya se movió este turno',logNotYourTurn:'❌ No es tu turno',logNotReachable:'❌ Casilla inalcanzable',logResolveRetreatFirst:'❌ ¡Resuelve la retirada primero!',logCpuPlacement:(r,c,tn)=>`🤖 CPU coloca en (${r},${c}) [${tn}]`,logCpuMove:(r1,c1,r2,c2,tn)=>`🤖 CPU (${r1},${c1})→(${r2},${c2}) [${tn}]`,logCpuPass:'🤖 CPU pasa el turno',victoryTitle:p=>`¡Victoria ${p}!`,victoryElim:p=>`¡Todas las piezas ${p} eliminadas!`,victoryCities:(p,n)=>`¡${p} ocupa ${n} ciudades!`,playerBlueLabel:'Azul',playerRedLabel:'Rojo',playerBluePiecesLabel:'azules',playerRedPiecesLabel:'rojas',
+    saveLoad:'Guardar / Cargar',slTitle:'Partidas guardadas',slTabSave:'💾 Guardar',slTabLoad:'📂 Cargar',slSave:'Guardar',slLoad:'Cargar',slDelete:'Borrar',slClose:'Cerrar',slEmpty:'Ranura vacía',slSaved:'✅ ¡Partida guardada!',slLoaded:'✅ ¡Partida cargada!',slDeleted:'🗑 Ranura borrada.',slConfirmDelete:'¿Borrar esta partida?',
+    slMeta:(turn,phase,bc,rc)=>`Turno: ${turn==='blue'?'Azul':'Rojo'} • ${phase==='placement'?'Colocación':phase==='movement'?'Movimiento':'?'} • 🔵${bc} 🔴${rc} ciudades`},
+  de:{turn:'Zug',score:'Punkte',blue:'Blau',red:'Rot',cities:'Städte',pieces:'Figuren',selection:'Auswahl',endTurn:'Zug beenden',deselect:'Abwählen',newGame:'Neues Spiel',replay:'Nochmal spielen',legend:'Legende',journal:'Protokoll',plain:'Ebene (1Pt.)',city:'Stadt (2Pt.)',forest:'Wald (3Pt.)',mountain:'Berg (4Pt.)',sea:'Meer',river:'Fluss',playerBlue:'SPIELER BLAU',playerRed:'SPIELER ROT',playerRedCpu:lv=>`CPU • LV.${lv}`,cpuTitle:'Roter Spieler',modeHuman:'Mensch',modeCpu1:'CPU ①',modeCpu2:'CPU ②',modeCpu3:'CPU ③',cpuThinking:'🤖 KI denkt…',cpuBadge:lv=>`🤖 Lv.${lv}`,phaseRetreat:'⚠ Rückzug wählen!',phasePlacement:n=>`Aufstellung: ${n} Figur(en) übrig`,phaseMovement:'Bewegungsphase',infoRetreat:'<strong style="color:#ff9800">⚠ Rückzug!</strong><br>Klicke auf ein markiertes Feld.',infoPlacementIdle:'Klicke auf ein freies Feld, um eine Figur zu platzieren.<br><em>Max. 4 Städte beim Aufstellen.</em>',infoMovementIdle:'Figur auswählen, dann Ziel anklicken.',infoTile:'Feld',infoCost:'Kosten',infoCombat:'Kampfwert',infoPoints:'Punkte übrig',infoMoved:'Bereits bewegt',terrainNames:['Meer','Ebene','Stadt','Wald','Berg'],logInvalidPlacement:'❌ Ungültige Platzierung',logImmediateContact:'⚔ Sofortiger Kontakt!',logEliminated:p=>`💀 ${p}-Figur eliminiert!`,logRetreatImpossible:'💀 Rückzug unmöglich, eliminiert!',logAutoRetreat:'↩ Automatischer Rückzug',logPlace:(p,r,c,tn)=>`${p==='blue'?'🔵 Blau':'🔴 Rot'} stellt auf (${r},${c}) [${tn}]`,logMovementStart:p=>`--- ${p==='blue'?'BLAU':'ROT'} am Zug ---`,logMove:(p,r1,c1,r2,c2,tn)=>`${p==='blue'?'🔵':'🔴'} (${r1},${c1})→(${r2},${c2}) [${tn}]`,logRetreatTo:(r,c)=>`↩ Rückzug nach (${r},${c})`,logCombat:(n,a,d,ratio)=>`⚔ Kampf: ${n} vs 1, Stärke ${a}/${d} → ${ratio}/1`,logMovPhaseStart:'🎮 Bewegungsphase! Blau spielt.',logNewGame:'🎮 Neues Spiel! Blau platziert zuerst.',logWelcome:'🎮 Willkommen! Blau platziert zuerst. Max. 4 Städte.',logAlreadyMoved:'❌ Diese Figur hat sich bereits bewegt',logNotYourTurn:'❌ Nicht dein Zug',logNotReachable:'❌ Feld nicht erreichbar',logResolveRetreatFirst:'❌ Rückzug zuerst lösen!',logCpuPlacement:(r,c,tn)=>`🤖 KI stellt auf (${r},${c}) [${tn}]`,logCpuMove:(r1,c1,r2,c2,tn)=>`🤖 KI (${r1},${c1})→(${r2},${c2}) [${tn}]`,logCpuPass:'🤖 KI setzt aus',victoryTitle:p=>`Sieg für ${p}!`,victoryElim:p=>`Alle ${p}-Figuren eliminiert!`,victoryCities:(p,n)=>`${p} besetzt ${n} Städte!`,playerBlueLabel:'Blau',playerRedLabel:'Rot',playerBluePiecesLabel:'blauen',playerRedPiecesLabel:'roten',
+    saveLoad:'Speichern / Laden',slTitle:'Gespeicherte Spiele',slTabSave:'💾 Speichern',slTabLoad:'📂 Laden',slSave:'Speichern',slLoad:'Laden',slDelete:'Löschen',slClose:'Schließen',slEmpty:'Leerer Slot',slSaved:'✅ Spiel gespeichert!',slLoaded:'✅ Spiel geladen!',slDeleted:'🗑 Slot geleert.',slConfirmDelete:'Diesen Spielstand löschen?',
+    slMeta:(turn,phase,bc,rc)=>`Zug: ${turn==='blue'?'Blau':'Rot'} • ${phase==='placement'?'Aufstellung':phase==='movement'?'Bewegung':'?'} • 🔵${bc} 🔴${rc} Städte`},
+  pt:{turn:'Turno',score:'Pontuação',blue:'Azul',red:'Vermelho',cities:'cidades',pieces:'peças',selection:'Seleção',endTurn:'Fim do turno',deselect:'Desselecionar',newGame:'Nova partida',replay:'Jogar de novo',legend:'Legenda',journal:'Diário',plain:'Planície (1pt)',city:'Cidade (2pts)',forest:'Floresta (3pts)',mountain:'Montanha (4pts)',sea:'Mar',river:'Rio',playerBlue:'JOGADOR AZUL',playerRed:'JOGADOR VERMELHO',playerRedCpu:lv=>`CPU • NÍV.${lv}`,cpuTitle:'Jogador Vermelho',modeHuman:'Humano',modeCpu1:'CPU ①',modeCpu2:'CPU ②',modeCpu3:'CPU ③',cpuThinking:'🤖 IA a pensar…',cpuBadge:lv=>`🤖 Nív.${lv}`,phaseRetreat:'⚠ Escolha o recuo!',phasePlacement:n=>`Colocação: ${n} peça(s) restante(s)`,phaseMovement:'Fase de movimento',infoRetreat:'<strong style="color:#ff9800">⚠ Recuo!</strong><br>Clique numa casa destacada para recuar.',infoPlacementIdle:'Clique numa casa livre para colocar uma peça.<br><em>Máx. 4 cidades na colocação.</em>',infoMovementIdle:'Clique na sua peça para a selecionar, depois clique no destino.',infoTile:'Casa',infoCost:'custo',infoCombat:'Valor de combate',infoPoints:'Pontos restantes',infoMoved:'Já moveu',terrainNames:['mar','planície','cidade','floresta','montanha'],logInvalidPlacement:'❌ Colocação inválida',logImmediateContact:'⚔ Contacto imediato!',logEliminated:p=>`💀 Peça ${p} eliminada!`,logRetreatImpossible:'💀 Recuo impossível, eliminada!',logAutoRetreat:'↩ Recuo automático',logPlace:(p,r,c,tn)=>`${p==='blue'?'🔵 Azul':'🔴 Vermelho'} coloca em (${r},${c}) [${tn}]`,logMovementStart:p=>`--- Turno ${p==='blue'?'AZUL':'VERMELHO'} ---`,logMove:(p,r1,c1,r2,c2,tn)=>`${p==='blue'?'🔵':'🔴'} (${r1},${c1})→(${r2},${c2}) [${tn}]`,logRetreatTo:(r,c)=>`↩ Recuo para (${r},${c})`,logCombat:(n,a,d,ratio)=>`⚔ Combate: ${n} vs 1, força ${a}/${d} → ${ratio}/1`,logMovPhaseStart:'🎮 Fase de movimento! Azul joga.',logNewGame:'🎮 Nova partida! Azul coloca primeiro.',logWelcome:'🎮 Bem-vindo! Azul coloca primeiro. Máx. 4 cidades.',logAlreadyMoved:'❌ Esta peça já se moveu neste turno',logNotYourTurn:'❌ Não é o seu turno',logNotReachable:'❌ Casa inacessível',logResolveRetreatFirst:'❌ Resolva o recuo primeiro!',logCpuPlacement:(r,c,tn)=>`🤖 CPU coloca em (${r},${c}) [${tn}]`,logCpuMove:(r1,c1,r2,c2,tn)=>`🤖 CPU (${r1},${c1})→(${r2},${c2}) [${tn}]`,logCpuPass:'🤖 CPU passa',victoryTitle:p=>`Vitória ${p}!`,victoryElim:p=>`Todas as peças ${p} eliminadas!`,victoryCities:(p,n)=>`${p} ocupa ${n} cidades!`,playerBlueLabel:'Azul',playerRedLabel:'Vermelho',playerBluePiecesLabel:'azuis',playerRedPiecesLabel:'vermelhas',
+    saveLoad:'Guardar / Carregar',slTitle:'Partidas guardadas',slTabSave:'💾 Guardar',slTabLoad:'📂 Carregar',slSave:'Guardar',slLoad:'Carregar',slDelete:'Apagar',slClose:'Fechar',slEmpty:'Espaço vazio',slSaved:'✅ Partida guardada!',slLoaded:'✅ Partida carregada!',slDeleted:'🗑 Espaço apagado.',slConfirmDelete:'Apagar esta gravação?',
+    slMeta:(turn,phase,bc,rc)=>`Turno: ${turn==='blue'?'Azul':'Vermelho'} • ${phase==='placement'?'Colocação':phase==='movement'?'Movimento':'?'} • 🔵${bc} 🔴${rc} cidades`},
+};
+let currentLang='fr';
+function t(key,...args){const val=LANGS[currentLang][key];if(typeof val==='function')return val(...args);return val!==undefined?val:key;}
+function applyI18n(){document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});if(state){renderHUD();updateSelectedInfo(state.selected?getPieceById(state.selected):null);renderLog();}}
+function setLang(lang){currentLang=lang;document.documentElement.lang=lang;document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));applyI18n();}
+document.querySelectorAll('.lang-btn').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.lang)));
 
-const COLS = 17, ROWS = 15;
-const HEX_SIZE = 28;
+// ===================== CPU MODE =====================
+let cpuMode='human';
+const cpuLevel=()=>cpuMode==='human'?0:parseInt(cpuMode.replace('cpu',''));
+const isRedCpu=()=>cpuMode!=='human';
+document.querySelectorAll('.mode-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    cpuMode=b.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    renderHUD();
+    if(isRedCpu()&&state&&state.phase!=='placement'&&state.turn==='red') scheduleCpuTurn();
+  });
+});
 
-// Terrain codes: 0=sea, 1=plain, 2=city, 3=forest, 4=mountain
-// Rivers are encoded separately as edges between hexes
-
-// Map layout: row by row (15 rows, 17 cols)
-// Using a "offset odd-r" grid
-const MAP_TERRAIN = [
-// row 0
+// ===================== BOARD =====================
+const COLS=17,ROWS=15,HEX_SIZE=28;
+const MAP_TERRAIN=[
   [0,0,0,1,1,3,3,1,2,1,3,3,1,1,0,0,0],
-// row 1
   [0,0,1,1,3,3,1,1,1,1,3,1,1,1,1,0,0],
-// row 2
   [0,1,1,1,3,1,1,2,1,1,1,3,1,1,1,1,0],
-// row 3
   [0,1,4,4,1,1,1,1,1,1,1,1,4,4,1,1,0],
-// row 4
   [1,1,4,1,1,2,1,1,1,1,2,1,1,4,1,1,1],
-// row 5
   [1,1,1,1,1,1,3,3,1,3,3,1,1,1,1,1,1],
-// row 6
   [0,1,1,1,1,3,3,2,1,2,3,3,1,1,1,1,0],
-// row 7
   [0,1,1,2,1,3,3,1,1,1,3,3,1,2,1,1,0],
-// row 8
   [0,1,1,1,1,1,3,1,2,1,3,1,1,1,1,1,0],
-// row 9
   [0,1,4,4,1,1,1,1,1,1,1,1,4,4,1,1,0],
-// row 10
   [0,1,4,1,1,2,1,1,1,1,2,1,1,4,1,1,0],
-// row 11
   [0,1,1,1,3,1,1,2,1,1,1,3,1,1,1,1,0],
-// row 12
   [0,0,1,1,3,3,1,1,1,1,3,1,1,1,1,0,0],
-// row 13
   [0,0,0,1,1,3,3,1,2,1,3,3,1,1,0,0,0],
-// row 14
   [0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0,0],
 ];
-
-// Rivers: list of pairs of [r1,c1,r2,c2] that share a river edge
-// We'll mark these as "river crossings" - crossing them is free but
-// you CANNOT retreat across them
-const RIVERS = [
-  // Vertical river near center-left
-  [2,4, 3,4],[3,4, 4,4],[4,4, 5,4],[5,4, 6,4],[6,4, 7,4],[7,4, 8,4],
-  // Vertical river near center-right
-  [2,12, 3,12],[3,12, 4,12],[4,12, 5,12],[5,12, 6,12],[6,12, 7,12],[7,12, 8,12],
-  // Horizontal river middle
-  [7,7, 7,8],[7,8, 7,9],[8,7, 8,8],[8,8, 8,9],
-];
-
-// Build river edge set for quick lookup
-const riverEdges = new Set();
-function riverKey(r1,c1,r2,c2) {
-  const a = r1*100+c1, b = r2*100+c2;
-  return Math.min(a,b)+','+Math.max(a,b);
-}
-for (const [r1,c1,r2,c2] of RIVERS) {
-  riverEdges.add(riverKey(r1,c1,r2,c2));
-}
-
-function hasRiver(r1,c1,r2,c2) {
-  return riverEdges.has(riverKey(r1,c1,r2,c2));
-}
-
-// Terrain cost to enter
-function terrainCost(t) {
-  if (t===1) return 1;
-  if (t===2) return 2;
-  if (t===3) return 3;
-  if (t===4) return 4;
-  return 99; // sea
-}
-
-function terrainCombat(t) {
-  if (t===1||t===2) return t;
-  if (t===2) return 2;
-  if (t===3) return 3;
-  if (t===4) return 4;
-  return 0;
-}
+const RIVERS=[[2,4,3,4],[3,4,4,4],[4,4,5,4],[5,4,6,4],[6,4,7,4],[7,4,8,4],[2,12,3,12],[3,12,4,12],[4,12,5,12],[5,12,6,12],[6,12,7,12],[7,12,8,12],[7,7,7,8],[7,8,7,9],[8,7,8,8],[8,8,8,9]];
+const riverEdges=new Set();
+const riverKey=(r1,c1,r2,c2)=>{const a=r1*100+c1,b=r2*100+c2;return Math.min(a,b)+','+Math.max(a,b);};
+for(const[r1,c1,r2,c2]of RIVERS)riverEdges.add(riverKey(r1,c1,r2,c2));
+const hasRiver=(r1,c1,r2,c2)=>riverEdges.has(riverKey(r1,c1,r2,c2));
+const terrainCost=t=>[99,1,2,3,4][t]??99;
+const terrainCombat=t=>[0,1,2,3,4][t]??0;
+const tname=t=>LANGS[currentLang].terrainNames[t]||'?';
 
 // ===================== HEX GEOMETRY =====================
-// Offset grid: odd rows shifted right by half hex
-function hexCenter(col, row) {
-  const w = HEX_SIZE * Math.sqrt(3);
-  const h = HEX_SIZE * 2;
-  const x = col * w + (row % 2 === 1 ? w/2 : 0) + w;
-  const y = row * h * 0.75 + HEX_SIZE + 10;
-  return {x, y};
-}
-
-function hexPoints(cx, cy, size) {
-  const pts = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = Math.PI/180 * (60*i - 30);
-    pts.push([cx + size * Math.cos(angle), cy + size * Math.sin(angle)]);
-  }
-  return pts.map(p => p.join(',')).join(' ');
-}
-
-// Hex neighbors in offset grid
-function hexNeighbors(r, c) {
-  const neighbors = [];
-  const offsets = r%2===0
-    ? [[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]]
-    : [[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]];
-  for (const [dr,dc] of offsets) {
-    const nr = r+dr, nc = c+dc;
-    if (nr>=0 && nr<ROWS && nc>=0 && nc<COLS) neighbors.push([nr,nc]);
-  }
-  return neighbors;
-}
+function hexCenter(col,row){const w=HEX_SIZE*Math.sqrt(3);return{x:col*w+(row%2===1?w/2:0)+w,y:row*HEX_SIZE*2*0.75+HEX_SIZE+10};}
+function hexPoints(cx,cy,size){return Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return[cx+size*Math.cos(a),cy+size*Math.sin(a)].join(',')}).join(' ');}
+function hexNeighbors(r,c){const off=r%2===0?[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]]:[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]];return off.map(([dr,dc])=>[r+dr,c+dc]).filter(([nr,nc])=>nr>=0&&nr<ROWS&&nc>=0&&nc<COLS);}
 
 // ===================== GAME STATE =====================
-let state = {};
+let state={};
+function initState(){state={phase:'placement',turn:'blue',pieces:[],selected:null,reachable:[],placedCount:{blue:0,red:0},pieceId:0,log:[],retreatPiece:null,retreatOptions:[],_winPlayer:null,_winReason:null,_winN:null};}
+const getPiece=(r,c)=>state.pieces.find(p=>p.row===r&&p.col===c);
+const getPieceById=id=>state.pieces.find(p=>p.id===id);
+const removePiece=id=>{state.pieces=state.pieces.filter(p=>p.id!==id);};
+const countCities=player=>state.pieces.filter(p=>p.player===player&&MAP_TERRAIN[p.row][p.col]===2).length;
+const countPieces=player=>state.pieces.filter(p=>p.player===player).length;
 
-function initState() {
-  state = {
-    phase: 'placement', // 'placement', 'movement', 'combat'
-    turn: 'blue', // 'blue' or 'red'
-    pieces: [], // {id, player, row, col, moved, movedPoints}
-    selected: null, // piece id
-    reachable: [], // [{row,col,cost}]
-    placedCount: {blue:0, red:0},
-    pieceId: 0,
-    combatQueue: [], // pending combat situations
-    inCombat: false,
-    combatState: null,
-    retreatPiece: null,
-    retreatOptions: [],
-    log: [],
-  };
-}
-
-function getPiece(r, c) {
-  return state.pieces.find(p => p.row===r && p.col===c);
-}
-
-function getPieceById(id) {
-  return state.pieces.find(p => p.id===id);
-}
-
-function removePiece(id) {
-  state.pieces = state.pieces.filter(p => p.id!==id);
-}
-
-function countCities(player) {
-  return state.pieces.filter(p => p.player===player && MAP_TERRAIN[p.row][p.col]===2).length;
-}
-
-function countPieces(player) {
-  return state.pieces.filter(p => p.player===player).length;
-}
-
-function addLog(msg, cls='') {
-  state.log.unshift({msg, cls});
-  if (state.log.length > 50) state.log.pop();
-  renderLog();
-}
+function addLogK(key,cls='',...args){state.log.unshift({key,args,cls});if(state.log.length>60)state.log.pop();renderLog();}
+function renderLog(){const el=document.getElementById('log');if(!el)return;el.innerHTML=state.log.slice(0,20).map(e=>{const val=LANGS[currentLang][e.key];const msg=typeof val==='function'?val(...e.args):(val||e.key);return`<div class="log-entry ${e.cls||''}">${msg}</div>`;}).join('');}
 
 // ===================== REACHABILITY =====================
-// BFS to find all cells reachable within 5 movement points
-function computeReachable(piece) {
-  const maxPts = 5 - (piece.movedPoints||0);
-  if (maxPts <= 0) return [];
-  
-  // BFS: {r, c, pts_used}
-  const visited = new Map(); // key -> min pts used
-  const queue = [{r: piece.row, c: piece.col, pts: 0}];
-  visited.set(piece.row+','+piece.col, 0);
-  const reachable = [];
+function computeReachable(piece){const maxPts=5-(piece.movedPoints||0);if(maxPts<=0)return[];const visited=new Map(),queue=[{r:piece.row,c:piece.col,pts:0}],reachable=[];visited.set(piece.row+','+piece.col,0);while(queue.length){const{r,c,pts}=queue.shift();for(const[nr,nc]of hexNeighbors(r,c)){const tt=MAP_TERRAIN[nr][nc];if(tt===0)continue;const newPts=pts+terrainCost(tt);if(newPts>maxPts)continue;const occ=getPiece(nr,nc);if(occ&&occ.player===piece.player)continue;const key=nr+','+nc;if(!visited.has(key)||visited.get(key)>newPts){visited.set(key,newPts);reachable.push({row:nr,col:nc,cost:newPts});if(!occ)queue.push({r:nr,c:nc,pts:newPts});}}}return reachable;}
 
-  while (queue.length > 0) {
-    const {r, c, pts} = queue.shift();
-    for (const [nr, nc] of hexNeighbors(r, c)) {
-      const t = MAP_TERRAIN[nr][nc];
-      if (t === 0) continue; // sea
-      const cost = terrainCost(t);
-      const newPts = pts + cost;
-      if (newPts > maxPts) continue;
-      
-      // Check if occupied by own piece
-      const occupant = getPiece(nr, nc);
-      if (occupant && occupant.player === piece.player) continue;
-      
-      const key = nr+','+nc;
-      if (!visited.has(key) || visited.get(key) > newPts) {
-        visited.set(key, newPts);
-        reachable.push({row: nr, col: nc, cost: newPts});
-        if (!occupant) { // can continue through empty cells only
-          queue.push({r: nr, c: nc, pts: newPts});
-        }
+// ===================== COMBAT =====================
+const simplifyRatio=(atk,def)=>def===0?{a:atk,d:1}:{a:Math.floor(atk/def),d:1};
+function findCombatSituations(){const attacker=state.turn,defender=attacker==='blue'?'red':'blue';const situations=[],processed=new Set();for(const dp of state.pieces.filter(p=>p.player===defender)){const atkP=hexNeighbors(dp.row,dp.col).map(([r,c])=>getPiece(r,c)).filter(p=>p&&p.player===attacker&&!p.usedInCombat);if(atkP.length>0&&!processed.has(dp.id)){processed.add(dp.id);situations.push({defender:dp,attackers:atkP});}}return situations;}
+
+function resolveCombat({defender,attackers}){
+  const valid=attackers.filter(p=>!p.usedInCombat);if(!valid.length)return;
+  valid.forEach(p=>p.usedInCombat=true);
+  const atkTotal=valid.reduce((s,p)=>s+terrainCombat(MAP_TERRAIN[p.row][p.col]),0);
+  const defVal=terrainCombat(MAP_TERRAIN[defender.row][defender.col]);
+  const ratio=simplifyRatio(atkTotal,defVal);
+  addLogK('logCombat','log-combat',valid.length,atkTotal,defVal,ratio.a);
+  // Queue animation: gunfire from each attacker to defender
+  for(const atk of valid){
+    const from=hexCenter(atk.col,atk.row), to=hexCenter(defender.col,defender.row);
+    const color=atk.player==='blue'?'#64b5f6':'#ef9a9a';
+    anim.queueGunfire(from.x,from.y,to.x,to.y,color);
+  }
+  if(ratio.a>=4){
+    addLogK('logEliminated','log-combat',defender.player);
+    // Queue explosion at defender position
+    const pos=hexCenter(defender.col,defender.row);
+    anim.queueExplosion(pos.x,pos.y,defender.player);
+    removePiece(defender.id);
+  } else if(ratio.a>=3){
+    const opts=findRetreatOptions(defender,valid);
+    if(!opts.length){addLogK('logRetreatImpossible','log-combat');const pos=hexCenter(defender.col,defender.row);anim.queueExplosion(pos.x,pos.y,defender.player);removePiece(defender.id);}
+    else{state.retreatPiece=defender;state.retreatOptions=opts;}
+  }
+}
+
+function findRetreatOptions(piece,attackers){const attacker=piece.player==='blue'?'red':'blue';const opts=[];for(const[nr,nc]of hexNeighbors(piece.row,piece.col)){const tt=MAP_TERRAIN[nr][nc];if(tt===0||hasRiver(piece.row,piece.col,nr,nc)||getPiece(nr,nc))continue;const adjAtk=hexNeighbors(nr,nc).map(([r,c])=>getPiece(r,c)).filter(p=>p&&p.player===attacker);if(!adjAtk.length){opts.push({row:nr,col:nc,ratio:0});continue;}const nr2=simplifyRatio(adjAtk.reduce((s,p)=>s+terrainCombat(MAP_TERRAIN[p.row][p.col]),0),terrainCombat(tt)||1);if(nr2.a<3)opts.push({row:nr,col:nc,ratio:nr2.a});}return opts.sort((a,b)=>a.ratio-b.ratio);}
+
+// ===================== PLACEMENT =====================
+function placePiece(r,c){
+  if(state.placedCount[state.turn]>=10)return;
+  const tt=MAP_TERRAIN[r][c];
+  if(tt===0||getPiece(r,c)||(tt===2&&countCities(state.turn)>=4)){addLogK('logInvalidPlacement',state.turn==='blue'?'log-blue':'log-red');return;}
+  const piece={id:state.pieceId++,player:state.turn,row:r,col:c,moved:false,movedPoints:0,usedInCombat:false};
+  state.pieces.push(piece);state.placedCount[state.turn]++;
+  addLogK('logPlace',state.turn==='blue'?'log-blue':'log-red',state.turn,r,c,tname(tt));
+  const enemy=state.turn==='blue'?'red':'blue';
+  for(const ep of hexNeighbors(r,c).map(([nr,nc])=>getPiece(nr,nc)).filter(p=>p&&p.player===enemy)){
+    const ratio=simplifyRatio(terrainCombat(tt),terrainCombat(MAP_TERRAIN[ep.row][ep.col]));
+    addLogK('logImmediateContact','log-combat');
+    if(ratio.a>=4){const pos=hexCenter(ep.col,ep.row);anim.queueExplosion(pos.x,pos.y,ep.player);removePiece(ep.id);addLogK('logEliminated','log-combat',ep.player);}
+    else if(ratio.a>=3){const opts=findRetreatOptions(ep,[piece]);if(!opts.length){const pos=hexCenter(ep.col,ep.row);anim.queueExplosion(pos.x,pos.y,ep.player);removePiece(ep.id);addLogK('logRetreatImpossible','log-combat');}else{ep.row=opts[0].row;ep.col=opts[0].col;addLogK('logAutoRetreat','log-combat');}}
+  }
+  state.turn=state.turn==='blue'?'red':'blue';
+  if(state.placedCount.blue>=10&&state.placedCount.red>=10){state.phase='movement';state.turn='blue';addLogK('logMovPhaseStart','log-win');}
+  renderAll();
+  anim.flush(()=>{
+    if(state.phase==='placement'&&state.turn==='red'&&isRedCpu())setTimeout(cpuPlacePiece,300);
+  });
+}
+
+// ===================== MOVEMENT (human) =====================
+function selectPiece(id){const piece=getPieceById(id);if(!piece)return;if(piece.player!==state.turn){addLogK('logNotYourTurn');return;}if(piece.moved){addLogK('logAlreadyMoved');return;}state.selected=id;state.reachable=computeReachable(piece);renderAll();updateSelectedInfo(piece);}
+
+function movePiece(r,c){
+  const piece=getPieceById(state.selected);if(!piece)return;
+  if(!state.reachable.find(x=>x.row===r&&x.col===c)){addLogK('logNotReachable');return;}
+  const occ=getPiece(r,c);if(occ&&occ.player===piece.player)return;
+  const[fr,fc]=[piece.row,piece.col];
+  const fromPt=hexCenter(fc,fr), toPt=hexCenter(c,r);
+  const color=piece.player==='blue'?'#1565c0':'#b71c1c';
+  const strokeColor=piece.player==='blue'?'#64b5f6':'#ef9a9a';
+  const combatVal=terrainCombat(MAP_TERRAIN[r][c]);
+  // Animate movement THEN update state
+  anim.animateMove(fromPt.x,fromPt.y,toPt.x,toPt.y,color,strokeColor,combatVal,()=>{
+    piece.row=r;piece.col=c;piece.moved=true;piece.movedPoints=5;
+    addLogK('logMove',piece.player==='blue'?'log-blue':'log-red',piece.player,fr,fc,r,c,tname(MAP_TERRAIN[r][c]));
+    state.selected=null;state.reachable=[];
+    renderAll();
+  });
+  // Hide piece from SVG immediately during animation
+  state._animatingPieceId=piece.id;
+  renderAll();
+  state._animatingPieceId=null;
+}
+
+function endTurn(){
+  if(state.phase==='placement'){state.turn=state.turn==='blue'?'red':'blue';renderAll();return;}
+  for(const sit of findCombatSituations()){if(state.retreatPiece)break;resolveCombat(sit);}
+  anim.flush(()=>{
+    if(checkWin())return;
+    if(state.retreatPiece){renderAll();return;}
+    state.pieces.forEach(p=>{p.moved=false;p.movedPoints=0;p.usedInCombat=false;});
+    state.turn=state.turn==='blue'?'red':'blue';
+    state.selected=null;state.reachable=[];
+    addLogK('logMovementStart',state.turn==='blue'?'log-blue':'log-red',state.turn);
+    renderAll();
+    if(state.turn==='red'&&isRedCpu())scheduleCpuTurn();
+  });
+}
+
+function checkWin(){const bC=countCities('blue'),rC=countCities('red');if(countPieces('blue')===0){showWin('red','elim');return true;}if(countPieces('red')===0){showWin('blue','elim');return true;}if(bC>=7){showWin('blue','cities',bC);return true;}if(rC>=7){showWin('red','cities',rC);return true;}return false;}
+
+function showWin(player,reason,n){state._winPlayer=player;state._winReason=reason;state._winN=n;const label=player==='blue'?t('playerBlueLabel'):t('playerRedLabel');document.getElementById('msg-title').textContent=t('victoryTitle',label);if(reason==='elim'){const opp=player==='blue'?t('playerRedPiecesLabel'):t('playerBluePiecesLabel');document.getElementById('msg-body').textContent=t('victoryElim',opp);}else{document.getElementById('msg-body').textContent=t('victoryCities',label,n);}document.getElementById('btn-replay').textContent=t('replay');document.getElementById('msg-overlay').classList.add('show');}
+
+function chooseRetreat(r,c){if(!state.retreatOptions.find(o=>o.row===r&&o.col===c))return;state.retreatPiece.row=r;state.retreatPiece.col=c;addLogK('logRetreatTo','log-combat',r,c);state.retreatPiece=null;state.retreatOptions=[];renderAll();}
+
+// ===================== CPU AI =====================
+function hexDist(r1,c1,r2,c2){const x1=(r1%2===0)?c1:c1+0.5,x2=(r2%2===0)?c2:c2+0.5;return Math.max(Math.abs(r2-r1),Math.abs(x2-x1),Math.abs((r2-r1)+(x1-x2)));}
+function allCityCells(){const cells=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(MAP_TERRAIN[r][c]===2)cells.push({r,c});return cells;}
+
+function scorePlacementCell(r,c,player,level){const tt=MAP_TERRAIN[r][c];if(tt===0||getPiece(r,c))return-Infinity;if(tt===2&&countCities(player)>=4)return-Infinity;let score=0;const enemy=player==='red'?'blue':'red';if(level===1){score=Math.random()*10;if(tt===2)score+=20;}else if(level===2){if(tt===2)score+=30;if(tt===3)score+=10;if(tt===4)score+=8;score+=Math.random()*5;const adj=hexNeighbors(r,c).filter(([nr,nc])=>{const p=getPiece(nr,nc);return p&&p.player===enemy;}).length;score-=adj*8;}else{if(tt===2)score+=40;if(tt===3)score+=12;if(tt===4)score+=10;const cities=allCityCells();const near=cities.some(({r:cr,c:cc})=>!getPiece(cr,cc)&&hexDist(r,c,cr,cc)<=3);if(near)score+=15;const adj=hexNeighbors(r,c).filter(([nr,nc])=>{const p=getPiece(nr,nc);return p&&p.player===enemy;}).length;score-=adj*12;score+=Math.random()*3;}return score;}
+
+function cpuPlacePiece(){if(state.phase!=='placement'||state.turn!=='red'||!isRedCpu())return;if(state.placedCount.red>=10)return;const lv=cpuLevel();let bR=-1,bC=-1,bS=-Infinity;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const s=scorePlacementCell(r,c,'red',lv);if(s>bS){bS=s;bR=r;bC=c;}}if(bR<0){addLogK('logCpuPass','log-cpu');return;}state.turn='red';placePiece(bR,bC);}
+
+function scoreMoveForCpu(piece,destR,destC,level){const tt=MAP_TERRAIN[destR][destC];let score=0;const combatVal=terrainCombat(tt);if(level===1){score=Math.random()*20;if(tt===2)score+=15;}else if(level===2){if(tt===2)score+=35;if(tt===3)score+=8;if(tt===4)score+=6;const adj=hexNeighbors(destR,destC).filter(([nr,nc])=>{const p=getPiece(nr,nc);return p&&p.player==='blue';}).length;score+=adj*10;const cities=allCityCells();const nearest=cities.filter(({r,c})=>!getPiece(r,c)||getPiece(r,c)?.player!=='red').reduce((best,{r,c})=>{const d=hexDist(destR,destC,r,c);return d<best.d?{d,r,c}:best},{d:999,r:-1,c:-1});if(nearest.r>=0)score+=Math.max(0,10-nearest.d*2);score+=Math.random()*5;}else{if(tt===2)score+=50;if(tt===3)score+=15;if(tt===4)score+=12;score+=combatVal*4;const adjE=hexNeighbors(destR,destC).map(([nr,nc])=>getPiece(nr,nc)).filter(p=>p&&p.player==='blue');for(const ep of adjE){const myP=hexNeighbors(destR,destC).filter(([nr,nc])=>{const p=getPiece(nr,nc);return p&&p.player==='red';}).length+1;const ratio=simplifyRatio(combatVal*myP,terrainCombat(MAP_TERRAIN[ep.row][ep.col]));if(ratio.a>=4)score+=40;else if(ratio.a>=3)score+=20;else if(ratio.a>=2)score+=5;}const cities=allCityCells();const myCities=countCities('red');const urgency=Math.max(1,7-myCities);const nearest=cities.filter(({r,c})=>MAP_TERRAIN[r][c]===2&&(!getPiece(r,c)||getPiece(r,c)?.player!=='red')).reduce((best,{r,c})=>{const d=hexDist(destR,destC,r,c);return d<best.d?{d,r,c}:best},{d:999,r:-1,c:-1});if(nearest.r>=0)score+=Math.max(0,(8-nearest.d)*urgency*1.5);score+=Math.random()*4;}return score;}
+
+function scheduleCpuTurn(){if(!isRedCpu()||state.turn!=='red')return;document.getElementById('cpu-thinking').style.display='block';const delay=cpuMode==='cpu1'?700:cpuMode==='cpu2'?500:350;setTimeout(executeCpuTurn,delay);}
+
+function executeCpuTurn(){
+  document.getElementById('cpu-thinking').style.display='none';
+  if(!isRedCpu()||state.turn!=='red'||state.phase!=='movement')return;
+  if(state._winPlayer)return;
+  const lv=cpuLevel();
+  let piecesToConsider=[...state.pieces.filter(p=>p.player==='red'&&!p.moved)];
+  if(lv===1)piecesToConsider=piecesToConsider.sort(()=>Math.random()-0.5).slice(0,Math.max(1,Math.floor(piecesToConsider.length*0.5)));
+  const moves=[];
+  const occupied=new Set(state.pieces.filter(p=>p.player==='red'&&p.moved).map(p=>p.row+','+p.col));
+  for(const piece of piecesToConsider){
+    const reachable=computeReachable(piece);if(!reachable.length)continue;
+    let bestScore=-Infinity,bestDest=null;
+    for(const{row,col}of reachable){if(occupied.has(row+','+col))continue;const occ=getPiece(row,col);if(occ&&occ.player==='red')continue;const s=scoreMoveForCpu(piece,row,col,lv);if(s>bestScore){bestScore=s;bestDest={row,col};}}
+    const stayScore=scoreMoveForCpu(piece,piece.row,piece.col,lv)-5;
+    if(bestDest&&bestScore>stayScore){moves.push({piece,dest:bestDest,score:bestScore});occupied.add(bestDest.row+','+bestDest.col);}
+  }
+  if(lv>=2)moves.sort((a,b)=>b.score-a.score);
+
+  // Animate all CPU moves sequentially then resolve combat
+  function executeMoveSequence(idx){
+    if(idx>=moves.length){
+      if(!moves.length)addLogK('logCpuPass','log-cpu');
+      renderAll();
+      // Trigger combat resolution after moves
+      setTimeout(()=>{
+        for(const sit of findCombatSituations()){if(state.retreatPiece)break;resolveCombat(sit);}
+        anim.flush(()=>{
+          if(checkWin())return;
+          if(state.retreatPiece&&state.retreatPiece.player==='blue'){renderAll();return;}
+          if(state.retreatPiece){const opt=state.retreatOptions[0];state.retreatPiece.row=opt.row;state.retreatPiece.col=opt.col;addLogK('logRetreatTo','log-combat',opt.row,opt.col);state.retreatPiece=null;state.retreatOptions=[];}
+          state.pieces.forEach(p=>{p.moved=false;p.movedPoints=0;p.usedInCombat=false;});
+          state.turn='blue';state.selected=null;state.reachable=[];
+          addLogK('logMovementStart','log-blue','blue');
+          renderAll();
+        });
+      },200);
+      return;
+    }
+    const{piece,dest}=moves[idx];
+    if(piece.moved){executeMoveSequence(idx+1);return;}
+    const from=hexCenter(piece.col,piece.row), to=hexCenter(dest.col,dest.row);
+    const[fr,fc]=[piece.row,piece.col];
+    const color='#b71c1c', strokeColor='#ef9a9a';
+    const combatVal=terrainCombat(MAP_TERRAIN[dest.row][dest.col]);
+    state._animatingPieceId=piece.id;
+    renderAll();
+    anim.animateMove(from.x,from.y,to.x,to.y,color,strokeColor,combatVal,()=>{
+      state._animatingPieceId=null;
+      piece.row=dest.row;piece.col=dest.col;piece.moved=true;piece.movedPoints=5;
+      addLogK('logCpuMove','log-cpu',fr,fc,dest.row,dest.col,tname(MAP_TERRAIN[dest.row][dest.col]));
+      renderAll();
+      setTimeout(()=>executeMoveSequence(idx+1),80);
+    });
+  }
+  executeMoveSequence(0);
+}
+
+// ===================== ANIMATION ENGINE =====================
+const anim = (() => {
+  const canvas = document.getElementById('anim-canvas');
+  const ctx = canvas.getContext('2d');
+  let activeAnimations = []; // array of animation objects
+  let rafId = null;
+  let pendingQueue = []; // {type, ...params}
+  let afterFlushCb = null;
+  let flushing = false;
+
+  function syncCanvas() {
+    const svg = document.getElementById('board-svg');
+    canvas.width = svg.getAttribute('width') || svg.clientWidth;
+    canvas.height = svg.getAttribute('height') || svg.clientHeight;
+  }
+
+  function loop(ts) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    activeAnimations = activeAnimations.filter(a => {
+      a.update(ts);
+      a.draw(ctx);
+      return !a.done;
+    });
+    if (activeAnimations.length > 0) {
+      rafId = requestAnimationFrame(loop);
+    } else {
+      rafId = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (flushing) {
+        flushing = false;
+        const cb = afterFlushCb;
+        afterFlushCb = null;
+        if (cb) cb();
       }
     }
   }
-  return reachable;
-}
 
-// ===================== COMBAT =====================
-function gcd(a, b) { return b===0 ? a : gcd(b, a%b); }
-
-function simplifyRatio(atk, def) {
-  // Simplify and round DOWN to attacker's disadvantage (i.e. to defender's advantage)
-  if (def === 0) return {a: atk, d: 1};
-  const ratio = atk / def;
-  // Find simplified ratio as integer x:1 or 2:1 etc, floor the ratio
-  const floor = Math.floor(ratio);
-  return {a: floor, d: 1, raw: ratio};
-}
-
-function findCombatSituations() {
-  // Find all attacker pieces adjacent to defender pieces
-  const attacker = state.turn;
-  const defender = attacker === 'blue' ? 'red' : 'blue';
-  
-  const situations = [];
-  const processed = new Set();
-
-  for (const defPiece of state.pieces.filter(p => p.player===defender)) {
-    const neighbors = hexNeighbors(defPiece.row, defPiece.col);
-    const atkPieces = neighbors
-      .map(([r,c]) => getPiece(r,c))
-      .filter(p => p && p.player===attacker && !p.usedInCombat);
-    
-    if (atkPieces.length > 0 && !processed.has(defPiece.id)) {
-      processed.add(defPiece.id);
-      situations.push({defender: defPiece, attackers: atkPieces});
-    }
+  function start() {
+    if (!rafId) rafId = requestAnimationFrame(loop);
   }
-  return situations;
-}
 
-function resolveCombat(situation) {
-  const {defender, attackers} = situation;
-  
-  // Each attacker can only be in one combat per turn
-  const validAttackers = attackers.filter(p => !p.usedInCombat);
-  if (validAttackers.length === 0) return;
-
-  // Mark attackers as used
-  validAttackers.forEach(p => p.usedInCombat = true);
-
-  // Combat values
-  const atkTotal = validAttackers.reduce((s, p) => s + terrainCombat(MAP_TERRAIN[p.row][p.col]), 0);
-  const defVal = terrainCombat(MAP_TERRAIN[defender.row][defender.col]);
-  
-  const ratio = simplifyRatio(atkTotal, defVal);
-  
-  addLog(`⚔ Combat: ${validAttackers.length} vs 1, force ${atkTotal}/${defVal} → ${ratio.a}/1`, 'log-combat');
-
-  if (ratio.a >= 4) {
-    // Eliminated
-    addLog(`💀 Pièce ${defender.player} éliminée!`, 'log-combat');
-    removePiece(defender.id);
-  } else if (ratio.a >= 3) {
-    // Retreat
-    addLog(`↩ Pièce ${defender.player} doit reculer!`, 'log-combat');
-    const retreatOpts = findRetreatOptions(defender, validAttackers);
-    if (retreatOpts.length === 0) {
-      addLog(`💀 Recul impossible, éliminée!`, 'log-combat');
-      removePiece(defender.id);
-    } else if (defender.player === state.turn || state.phase === 'auto') {
-      // Auto pick best retreat (AI or auto)
-      const best = retreatOpts[0];
-      defender.row = best.row;
-      defender.col = best.col;
-      addLog(`↩ Recul vers (${best.row},${best.col})`, 'log-combat');
-    } else {
-      // Human defender must choose retreat
-      state.retreatPiece = defender;
-      state.retreatOptions = retreatOpts;
-    }
+  // Animate a piece moving from (x1,y1) to (x2,y2)
+  function animateMove(x1,y1,x2,y2,fillColor,strokeColor,label,onDone) {
+    syncCanvas();
+    const duration = 380;
+    let startTs = null;
+    const a = {
+      done: false,
+      update(ts) {
+        if (!startTs) startTs = ts;
+        const prog = Math.min(1, (ts - startTs) / duration);
+        const ease = 1 - Math.pow(1-prog, 3); // ease-out cubic
+        this.cx = x1 + (x2-x1)*ease;
+        this.cy = y1 + (y2-y1)*ease;
+        this.prog = prog;
+        if (prog >= 1) { this.done = true; if (onDone) onDone(); }
+      },
+      draw(ctx) {
+        const r = HEX_SIZE * 0.45;
+        // Glow trail
+        ctx.save();
+        ctx.globalAlpha = 0.25 * (1 - this.prog);
+        ctx.beginPath();
+        ctx.moveTo(x1,y1); ctx.lineTo(this.cx,this.cy);
+        ctx.strokeStyle = strokeColor; ctx.lineWidth = r*1.2;
+        ctx.lineCap = 'round'; ctx.stroke();
+        ctx.restore();
+        // Shadow
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath(); ctx.arc(this.cx+3,this.cy+4,r,0,Math.PI*2);
+        ctx.fillStyle='#000'; ctx.fill();
+        ctx.restore();
+        // Piece circle
+        ctx.save();
+        ctx.beginPath(); ctx.arc(this.cx,this.cy,r,0,Math.PI*2);
+        ctx.fillStyle=fillColor; ctx.fill();
+        ctx.strokeStyle=strokeColor; ctx.lineWidth=2; ctx.stroke();
+        ctx.restore();
+        // Label
+        ctx.save();
+        ctx.font = `bold 11px Cinzel, serif`;
+        ctx.fillStyle='white'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(String(label), this.cx, this.cy+1);
+        ctx.restore();
+      }
+    };
+    activeAnimations.push(a);
+    start();
   }
-  // else nothing happens
-}
 
-function findRetreatOptions(piece, attackers) {
-  const neighbors = hexNeighbors(piece.row, piece.col);
-  const attacker = piece.player === 'blue' ? 'red' : 'blue';
-  const opts = [];
-
-  for (const [nr, nc] of neighbors) {
-    const t = MAP_TERRAIN[nr][nc];
-    if (t === 0) continue; // sea
-    
-    // Can't cross river during retreat
-    if (hasRiver(piece.row, piece.col, nr, nc)) continue;
-    
-    // Can't go to occupied cell
-    if (getPiece(nr, nc)) continue;
-    
-    // Check new ratio at retreat position
-    const newDefVal = terrainCombat(t) || 1;
-    // Re-check who's adjacent there
-    const adjAtk = hexNeighbors(nr, nc)
-      .map(([r,c]) => getPiece(r,c))
-      .filter(p => p && p.player===attacker);
-    
-    if (adjAtk.length === 0) {
-      opts.push({row: nr, col: nc, ratio: 0});
-      continue;
+  // Gunfire beam from attacker to defender
+  function animateGunfire(x1,y1,x2,y2,color) {
+    syncCanvas();
+    const duration = 320;
+    const NUM_SHOTS = 3;
+    let startTs = null;
+    const shots = Array.from({length:NUM_SHOTS}, (_,i) => ({
+      delay: i * 80,
+      particles: [],
+    }));
+    // Pre-generate flash sparks
+    function makeSparks(tx,ty) {
+      return Array.from({length:8}, () => {
+        const angle = Math.random()*Math.PI*2;
+        const speed = 1.5 + Math.random()*3;
+        return {vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, life:1};
+      });
     }
-    
-    const newAtkTotal = adjAtk.reduce((s, p) => s + terrainCombat(MAP_TERRAIN[p.row][p.col]), 0);
-    const newRatio = simplifyRatio(newAtkTotal, newDefVal);
-    
-    if (newRatio.a < 3) {
-      opts.push({row: nr, col: nc, ratio: newRatio.a});
-    }
+    const sparks = makeSparks(x2,y2);
+    const a = {
+      done: false,
+      update(ts) {
+        if (!startTs) startTs = ts;
+        const elapsed = ts - startTs;
+        this.elapsed = elapsed;
+        if (elapsed > duration) this.done = true;
+      },
+      draw(ctx) {
+        const elapsed = this.elapsed || 0;
+        const dx=x2-x1, dy=y2-y1, len=Math.sqrt(dx*dx+dy*dy);
+        for (let i=0;i<NUM_SHOTS;i++) {
+          const t = (elapsed - i*80) / 180;
+          if (t < 0 || t > 1) continue;
+          const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+          const bx=x1+dx*ease, by=y1+dy*ease;
+          // Tracer line (fading head)
+          const tail = Math.max(0, ease - 0.15);
+          const tx2=x1+dx*tail, ty2=y1+dy*tail;
+          ctx.save();
+          const grad=ctx.createLinearGradient(tx2,ty2,bx,by);
+          grad.addColorStop(0,'transparent');
+          grad.addColorStop(1,color);
+          ctx.beginPath(); ctx.moveTo(tx2,ty2); ctx.lineTo(bx,by);
+          ctx.strokeStyle=grad; ctx.lineWidth=2.5+i*0.5; ctx.globalAlpha=0.9; ctx.stroke();
+          ctx.restore();
+          // Bright head spark
+          ctx.save();
+          ctx.beginPath(); ctx.arc(bx,by,3,0,Math.PI*2);
+          ctx.fillStyle='#fff'; ctx.globalAlpha=0.9; ctx.fill();
+          ctx.restore();
+        }
+        // Impact sparks at target when first shot arrives
+        if (elapsed > 100) {
+          const sparkLife = Math.min(1,(elapsed-100)/120);
+          for (const sp of sparks) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x2+sp.vx*sparkLife*15, y2+sp.vy*sparkLife*15, 2,0,Math.PI*2);
+            ctx.fillStyle=color; ctx.globalAlpha=Math.max(0,1-sparkLife*1.5); ctx.fill();
+            ctx.restore();
+          }
+        }
+        // Muzzle flash at origin
+        if (elapsed < 80) {
+          ctx.save();
+          ctx.beginPath(); ctx.arc(x1,y1,5*(1-elapsed/80),0,Math.PI*2);
+          ctx.fillStyle='#fffde7'; ctx.globalAlpha=0.8*(1-elapsed/80); ctx.fill();
+          ctx.restore();
+        }
+      }
+    };
+    activeAnimations.push(a);
+    start();
   }
-  
-  opts.sort((a,b) => a.ratio - b.ratio);
-  return opts;
+
+  // Explosion at (cx,cy)
+  function animateExplosion(cx,cy,player) {
+    syncCanvas();
+    const duration = 600;
+    let startTs = null;
+    const PARTICLES = 22;
+    const particles = Array.from({length:PARTICLES}, () => {
+      const angle = Math.random()*Math.PI*2;
+      const speed = 2 + Math.random()*5;
+      const size = 3 + Math.random()*5;
+      const colors = player==='blue'
+        ? ['#64b5f6','#1565c0','#fff','#fff9c4','#ffca28']
+        : ['#ef9a9a','#b71c1c','#fff','#fff9c4','#ffca28'];
+      return {vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, size, color:colors[Math.floor(Math.random()*colors.length)], drag:0.92+Math.random()*0.05};
+    });
+    const rings = [{r:0,maxR:HEX_SIZE*1.4,color:'#ffca28'},{r:0,maxR:HEX_SIZE*0.9,color:'#ff6f00'}];
+    const a = {
+      done: false,
+      update(ts) {
+        if (!startTs) startTs = ts;
+        const prog = (ts - startTs) / duration;
+        this.prog = prog;
+        if (prog >= 1) this.done = true;
+        for (const p of particles) { p.vx*=p.drag; p.vy*=p.drag; }
+      },
+      draw(ctx) {
+        const prog = this.prog || 0;
+        // Shockwave rings
+        for (let i=0;i<rings.length;i++) {
+          const rProg = Math.min(1, prog * 2.5 - i*0.3);
+          if (rProg < 0) continue;
+          const r = rings[i].maxR * rProg;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+          ctx.strokeStyle=rings[i].color;
+          ctx.lineWidth=3*(1-rProg);
+          ctx.globalAlpha=Math.max(0,0.8*(1-rProg*1.2));
+          ctx.stroke();
+          ctx.restore();
+        }
+        // Flash core
+        if (prog < 0.15) {
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx,cy,HEX_SIZE*(1-prog*6),0,Math.PI*2);
+          ctx.fillStyle='#fffde7'; ctx.globalAlpha=(0.15-prog)/0.15*0.9; ctx.fill();
+          ctx.restore();
+        }
+        // Particles
+        for (const p of particles) {
+          const age = prog;
+          const life = Math.max(0, 1 - age * 1.4);
+          if (life <= 0) continue;
+          const px = cx + p.vx * age * duration / 16;
+          const py = cy + p.vy * age * duration / 16;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(px,py,p.size*life,0,Math.PI*2);
+          ctx.fillStyle=p.color; ctx.globalAlpha=life; ctx.fill();
+          ctx.restore();
+        }
+        // Skull emoji at peak
+        if (prog > 0.1 && prog < 0.5) {
+          ctx.save();
+          ctx.font=`${Math.round(HEX_SIZE*0.8*(1-(prog-0.1)/0.5))}px serif`;
+          ctx.textAlign='center'; ctx.textBaseline='middle';
+          ctx.globalAlpha=Math.min(1,(prog-0.1)/0.1)*(1-(prog-0.1)/0.5);
+          ctx.fillText('💀',cx,cy-HEX_SIZE*0.6*prog*3);
+          ctx.restore();
+        }
+      }
+    };
+    activeAnimations.push(a);
+    start();
+  }
+
+  // Queue system: collect gunfire/explosion events, play them, then call cb
+  let queue = [];
+  function queueGunfire(x1,y1,x2,y2,color) { queue.push({type:'gunfire',x1,y1,x2,y2,color}); }
+  function queueExplosion(x,y,player) { queue.push({type:'explosion',x,y,player}); }
+  function flush(cb) {
+    if (queue.length === 0) { if (cb) cb(); return; }
+    const items = [...queue]; queue = [];
+    // Play gunfire first, then explosions
+    const gunItems = items.filter(i=>i.type==='gunfire');
+    const expItems = items.filter(i=>i.type==='explosion');
+    for (const g of gunItems) animateGunfire(g.x1,g.y1,g.x2,g.y2,g.color);
+    const gunDelay = gunItems.length > 0 ? 350 : 0;
+    setTimeout(() => {
+      for (const e of expItems) animateExplosion(e.x, e.y, e.player);
+      if (expItems.length === 0) {
+        // No explosions, just wait for gunfire
+        afterFlushCb = cb;
+        flushing = true;
+        if (activeAnimations.length === 0 && cb) { flushing=false; cb(); }
+      } else {
+        afterFlushCb = cb;
+        flushing = true;
+        if (activeAnimations.length === 0 && cb) { flushing=false; cb(); }
+      }
+    }, gunDelay);
+  }
+
+  return { animateMove, queueGunfire, queueExplosion, flush, syncCanvas };
+})();
+
+// ===================== RENDERING =====================
+const TC={0:'#1a6ba0',1:'#7ab648',2:'#c0392b',3:'#2d6a2d',4:'#8b6340'};
+const TS={0:'#0e4d78',1:'#5a9628',2:'#922b21',3:'#1a4a1a',4:'#6b4320'};
+const lighten=hex=>{const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return`rgb(${Math.min(255,r+60)},${Math.min(255,g+60)},${Math.min(255,b+60)})`;};
+
+function renderAll(){renderBoard();renderHUD();updateSelectedInfo(state.selected?getPieceById(state.selected):null);}
+
+function renderBoard(){
+  const svg=document.getElementById('board-svg');
+  const w=HEX_SIZE*Math.sqrt(3),W=COLS*w+w+20,H=ROWS*HEX_SIZE*1.5+HEX_SIZE+20;
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  anim.syncCanvas();
+  let html='';
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const tt=MAP_TERRAIN[r][c],{x,y}=hexCenter(c,r),pts=hexPoints(x,y,HEX_SIZE-1);
+    let fill=TC[tt],stroke=TS[tt],sw=1;
+    const selPiece=state.selected?getPieceById(state.selected):null;
+    const isSel=selPiece&&selPiece.row===r&&selPiece.col===c;
+    const isReach=!isSel&&state.reachable.find(x=>x.row===r&&x.col===c);
+    const isRetreat=state.retreatPiece&&state.retreatOptions.find(o=>o.row===r&&o.col===c);
+    if(isSel){stroke='#f0c040';sw=3;}
+    else if(isReach){fill=lighten(fill);stroke='#ffffff';sw=2;}
+    else if(isRetreat){stroke='#ff9800';sw=3;}
+    html+=`<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" class="hex" data-r="${r}" data-c="${c}" style="cursor:pointer"/>`;
+    if(tt===2)html+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="14" fill="#ffcc00" style="pointer-events:none;user-select:none">🏰</text>`;
+    if(tt===4)html+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#d4c0a0" style="pointer-events:none;user-select:none">▲</text>`;
+    if(tt===3)html+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#a5d6a7" style="pointer-events:none;user-select:none">🌲</text>`;
+  }
+  for(const[r1,c1,r2,c2]of RIVERS){const a=hexCenter(c1,r1),b=hexCenter(c2,r2);html+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#4fc3f7" stroke-width="3" stroke-dasharray="4,3" opacity="0.7" style="pointer-events:none"/>`;}
+  for(const p of state.pieces){
+    // Hide piece currently being animated
+    if(state._animatingPieceId===p.id)continue;
+    const{x,y}=hexCenter(p.col,p.row),col=p.player==='blue'?'#1565c0':'#b71c1c',lc=p.player==='blue'?'#64b5f6':'#ef9a9a',sel=state.selected===p.id;
+    const isCpu=p.player==='red'&&isRedCpu();
+    html+=`<circle cx="${x}" cy="${y}" r="${HEX_SIZE*0.45}" fill="${col}" stroke="${sel?'#f0c040':lc}" stroke-width="${sel?3:1.5}" opacity="${p.moved?0.55:1}" class="piece" data-id="${p.id}" style="cursor:${isCpu?'default':'pointer'};filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5))"/>`;
+    html+=`<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="bold" fill="white" font-family="Cinzel,serif" style="pointer-events:none;user-select:none">${terrainCombat(MAP_TERRAIN[p.row][p.col])}</text>`;
+    if(isCpu)html+=`<text x="${x+HEX_SIZE*0.3}" y="${y-HEX_SIZE*0.3}" text-anchor="middle" dominant-baseline="middle" font-size="8" fill="#ce93d8" style="pointer-events:none;user-select:none">🤖</text>`;
+  }
+  svg.innerHTML=html;
+  svg.querySelectorAll('.hex').forEach(el=>el.addEventListener('click',()=>hexClick(+el.dataset.r,+el.dataset.c)));
+  svg.querySelectorAll('.piece').forEach(el=>el.addEventListener('click',e=>{e.stopPropagation();pieceClick(+el.dataset.id);}));
 }
 
-// ===================== PLACEMENT PHASE =====================
-function canPlaceDuringSetup(r, c, player) {
-  const t = MAP_TERRAIN[r][c];
-  if (t === 0) return false;
-  if (getPiece(r,c)) return false;
-  // Max 4 cities
-  if (t === 2 && countCities(player) >= 4) return false;
+function hexClick(r,c){if(state.turn==='red'&&isRedCpu())return;if(state.retreatPiece){chooseRetreat(r,c);return;}if(state.phase==='placement'){placePiece(r,c);return;}if(state.phase==='movement'&&state.selected){const occ=getPiece(r,c);if(occ&&occ.player===state.turn)selectPiece(occ.id);else movePiece(r,c);}}
+function pieceClick(id){if(state.turn==='red'&&isRedCpu())return;if(state.retreatPiece)return;const p=getPieceById(id);if(p&&state.phase==='movement'&&p.player===state.turn)selectPiece(id);}
+
+function renderHUD(){
+  document.getElementById('blue-cities').textContent=countCities('blue');
+  document.getElementById('red-cities').textContent=countCities('red');
+  document.getElementById('blue-pieces').textContent=countPieces('blue');
+  document.getElementById('red-pieces').textContent=countPieces('red');
+  const ti=document.getElementById('turn-indicator');
+  if(state.turn==='blue'){ti.textContent=t('playerBlue');ti.className='blue-turn';}
+  else{ti.textContent=isRedCpu()?t('playerRedCpu',cpuLevel()):t('playerRed');ti.className=isRedCpu()?'red-cpu':'red-turn';}
+  document.getElementById('cpu-badge').textContent=isRedCpu()?t('cpuBadge',cpuLevel()):'';
+  let ph=state.retreatPiece?t('phaseRetreat'):state.phase==='placement'?t('phasePlacement',10-state.placedCount[state.turn]):t('phaseMovement');
+  document.getElementById('phase-display').textContent=ph;
+  if(state._winPlayer)showWin(state._winPlayer,state._winReason,state._winN);
+}
+
+function updateSelectedInfo(piece){
+  const el=document.getElementById('selected-info');if(!el)return;
+  if(state.retreatPiece){el.innerHTML=t('infoRetreat');return;}
+  if(!piece){el.innerHTML=state.phase==='placement'?t('infoPlacementIdle'):t('infoMovementIdle');return;}
+  const tt=MAP_TERRAIN[piece.row][piece.col];
+  el.innerHTML=`<strong>${piece.player==='blue'?'🔵 '+t('blue'):'🔴 '+t('red')}</strong><br>${t('infoTile')}: ${tname(tt)} (${t('infoCost')} ${terrainCost(tt)})<br>${t('infoCombat')}: ${terrainCombat(tt)}<br>${t('infoPoints')}: ${5-(piece.movedPoints||0)}<br>${piece.moved?`<em style="color:#aaa">${t('infoMoved')}</em>`:''}`;
+}
+
+// ===================== SAVE / LOAD =====================
+const SAVE_KEY = 'hexconquest_saves';
+const NUM_SLOTS = 5;
+
+function getSaves() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; }
+}
+function setSaves(saves) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saves)); } catch(e) { console.warn('localStorage unavailable', e); }
+}
+
+function saveGame(slot) {
+  const saves = getSaves();
+  const snap = {
+    timestamp: Date.now(),
+    cpuMode,
+    state: JSON.parse(JSON.stringify({
+      phase: state.phase,
+      turn: state.turn,
+      pieces: state.pieces,
+      selected: null,
+      reachable: [],
+      placedCount: state.placedCount,
+      pieceId: state.pieceId,
+      log: state.log,
+      retreatPiece: null,
+      retreatOptions: [],
+      _winPlayer: state._winPlayer,
+      _winReason: state._winReason,
+      _winN: state._winN,
+    }))
+  };
+  saves[slot] = snap;
+  setSaves(saves);
+}
+
+function loadGame(slot) {
+  const saves = getSaves();
+  const snap = saves[slot];
+  if (!snap) return false;
+  cpuMode = snap.cpuMode || 'human';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === cpuMode));
+  state = JSON.parse(JSON.stringify(snap.state));
+  state.selected = null; state.reachable = [];
+  state.retreatPiece = null; state.retreatOptions = [];
+  state._animatingPieceId = null;
   return true;
 }
 
-function placePiece(r, c) {
-  if (state.placedCount[state.turn] >= 10) return;
-  if (!canPlaceDuringSetup(r, c, state.turn)) {
-    addLog(`❌ Placement invalide`, state.turn==='blue'?'log-blue':'log-red');
-    return;
-  }
-  
-  const piece = {
-    id: state.pieceId++,
-    player: state.turn,
-    row: r,
-    col: c,
-    moved: false,
-    movedPoints: 0,
-    usedInCombat: false,
-  };
-  state.pieces.push(piece);
-  state.placedCount[state.turn]++;
-  
-  addLog(`🔵 ${state.turn} place en (${r},${c}) [${terrainName(MAP_TERRAIN[r][c])}]`, 
-    state.turn==='blue'?'log-blue':'log-red');
-
-  // Resolve immediate combat during placement
-  const neighbors = hexNeighbors(r, c);
-  const enemy = state.turn==='blue'?'red':'blue';
-  const enemyAdj = neighbors.map(([nr,nc]) => getPiece(nr,nc)).filter(p => p && p.player===enemy);
-  
-  if (enemyAdj.length > 0) {
-    // Trigger combat: newly placed piece is attacker
-    const savedTurn = state.turn;
-    // The placer is always "attacker" for this immediate combat
-    for (const ePiece of enemyAdj) {
-      const atkVal = terrainCombat(MAP_TERRAIN[r][c]);
-      const defVal = terrainCombat(MAP_TERRAIN[ePiece.row][ePiece.col]);
-      const ratio = simplifyRatio(atkVal, defVal);
-      addLog(`⚔ Contact immédiat! ${atkVal}/${defVal} → ${ratio.a}/1`, 'log-combat');
-      if (ratio.a >= 4) {
-        removePiece(ePiece.id);
-        addLog(`💀 Pièce ${ePiece.player} éliminée!`, 'log-combat');
-      } else if (ratio.a >= 3) {
-        const retreatOpts = findRetreatOptions(ePiece, [piece]);
-        if (retreatOpts.length === 0) {
-          removePiece(ePiece.id);
-          addLog(`💀 Recul impossible, éliminée!`, 'log-combat');
-        } else {
-          ePiece.row = retreatOpts[0].row;
-          ePiece.col = retreatOpts[0].col;
-          addLog(`↩ Recul automatique`, 'log-combat');
-        }
-      }
-    }
-  }
-  
-  // Switch turn
-  state.turn = state.turn === 'blue' ? 'red' : 'blue';
-  
-  // Check if placement phase done
-  if (state.placedCount.blue >= 10 && state.placedCount.red >= 10) {
-    state.phase = 'movement';
-    state.turn = 'blue'; // blue starts movement
-    addLog(`🎮 Phase de déplacement commence! Bleu joue.`, 'log-win');
-  }
-  
-  renderAll();
+function deleteSlot(slot) {
+  const saves = getSaves();
+  delete saves[slot];
+  setSaves(saves);
 }
 
-// ===================== MOVEMENT PHASE =====================
-function selectPiece(id) {
-  const piece = getPieceById(id);
-  if (!piece) return;
-  if (piece.player !== state.turn) {
-    addLog('❌ Ce n\'est pas votre tour', '');
-    return;
-  }
-  if (piece.moved) {
-    addLog('❌ Cette pièce a déjà bougé ce tour', '');
-    return;
-  }
-  state.selected = id;
-  state.reachable = computeReachable(piece);
-  renderAll();
-  updateSelectedInfo(piece);
+// -------- UI --------
+let slCurrentTab = 'save';
+
+function openSaveLoad() {
+  slCurrentTab = 'save';
+  document.getElementById('saveload-overlay').classList.add('show');
+  renderSaveLoadModal();
 }
 
-function movePiece(r, c) {
-  const piece = getPieceById(state.selected);
-  if (!piece) return;
-  
-  const reach = state.reachable.find(x => x.row===r && x.col===c);
-  if (!reach) {
-    addLog('❌ Case inaccessible', '');
-    return;
-  }
-  
-  const occupant = getPiece(r, c);
-  if (occupant && occupant.player === piece.player) return;
-  
-  const fromR = piece.row, fromC = piece.col;
-  piece.row = r;
-  piece.col = c;
-  piece.moved = true;
-  piece.movedPoints = 5; // lock piece — one move per turn
-  
-  addLog(`${piece.player==='blue'?'🔵':'🔴'} Déplacement (${fromR},${fromC})→(${r},${c}) [${terrainName(MAP_TERRAIN[r][c])}]`,
-    piece.player==='blue'?'log-blue':'log-red');
-  
-  state.selected = null;
-  state.reachable = [];
-  
-  renderAll();
+function closeSaveLoad() {
+  document.getElementById('saveload-overlay').classList.remove('show');
 }
 
-function endTurn() {
-  if (state.phase === 'placement') {
-    // Skip placement for this turn
-    state.turn = state.turn === 'blue' ? 'red' : 'blue';
-    renderAll();
-    return;
-  }
-  
-  // Process combat
-  const situations = findCombatSituations();
-  for (const sit of situations) {
-    if (state.retreatPiece) break; // wait for retreat choice
-    resolveCombat(sit);
-  }
-  
-  // Check win
-  if (checkWin()) return;
-  
-  // Reset pieces for next turn
-  state.pieces.forEach(p => {
-    p.moved = false;
-    p.movedPoints = 0;
-    p.usedInCombat = false;
-  });
-  
-  state.turn = state.turn === 'blue' ? 'red' : 'blue';
-  state.selected = null;
-  state.reachable = [];
-  
-  addLog(`--- Tour ${state.turn==='blue'?'BLEU':'ROUGE'} ---`, 
-    state.turn==='blue'?'log-blue':'log-red');
-  
-  renderAll();
-}
+function renderSaveLoadModal() {
+  // Title
+  document.getElementById('sl-title').textContent = t('slTitle');
+  document.getElementById('sl-tab-save').textContent = t('slTabSave');
+  document.getElementById('sl-tab-load').textContent = t('slTabLoad');
+  document.getElementById('saveload-close').textContent = t('slClose');
+  document.getElementById('saveload-toast').textContent = '';
 
-function checkWin() {
-  const blueC = countCities('blue');
-  const redC = countCities('red');
-  const blueP = countPieces('blue');
-  const redP = countPieces('red');
-  
-  if (blueP === 0) { showWin('Rouge', 'Toutes les pièces bleues sont éliminées!'); return true; }
-  if (redP === 0) { showWin('Bleu', 'Toutes les pièces rouges sont éliminées!'); return true; }
-  if (blueC >= 7) { showWin('Bleu', `Bleu occupe ${blueC} villes!`); return true; }
-  if (redC >= 7) { showWin('Rouge', `Rouge occupe ${redC} villes!`); return true; }
-  return false;
-}
+  // Tab highlight
+  document.querySelectorAll('.sl-tab').forEach(b => b.classList.toggle('active', b.dataset.sltab === slCurrentTab));
 
-function showWin(player, reason) {
-  document.getElementById('msg-title').textContent = `Victoire ${player}!`;
-  document.getElementById('msg-body').textContent = reason;
-  document.getElementById('msg-overlay').classList.add('show');
-}
-
-// ===================== RETREAT CHOICE =====================
-function chooseRetreat(r, c) {
-  const opt = state.retreatOptions.find(o => o.row===r && o.col===c);
-  if (!opt) return;
-  state.retreatPiece.row = r;
-  state.retreatPiece.col = c;
-  addLog(`↩ Recul vers (${r},${c})`, 'log-combat');
-  state.retreatPiece = null;
-  state.retreatOptions = [];
-  renderAll();
-}
-
-// ===================== RENDERING =====================
-const TERRAIN_COLORS = {
-  0: '#1a6ba0',
-  1: '#7ab648',
-  2: '#c0392b',
-  3: '#2d6a2d',
-  4: '#8b6340',
-};
-
-const TERRAIN_STROKE = {
-  0: '#0e4d78',
-  1: '#5a9628',
-  2: '#922b21',
-  3: '#1a4a1a',
-  4: '#6b4320',
-};
-
-function terrainName(t) {
-  return ['mer','plaine','ville','forêt','montagne'][t] || '?';
-}
-
-function renderAll() {
-  renderBoard();
-  renderHUD();
-  updateSelectedInfo(state.selected ? getPieceById(state.selected) : null);
-}
-
-function renderBoard() {
-  const svg = document.getElementById('board-svg');
-  
-  const w = HEX_SIZE * Math.sqrt(3);
-  const totalW = COLS * w + w + 20;
-  const totalH = ROWS * HEX_SIZE * 1.5 + HEX_SIZE + 20;
-  svg.setAttribute('width', totalW);
-  svg.setAttribute('height', totalH);
-  svg.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`);
-  
+  // Slots
+  const saves = getSaves();
+  const container = document.getElementById('saveload-slots');
   let html = '';
-  
-  // Draw hexes
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const t = MAP_TERRAIN[r][c];
-      const {x, y} = hexCenter(c, r);
-      const pts = hexPoints(x, y, HEX_SIZE - 1);
-      const fill = TERRAIN_COLORS[t];
-      const stroke = TERRAIN_STROKE[t];
-      
-      // Highlight
-      let highlight = '';
-      if (state.selected) {
-        const piece = getPieceById(state.selected);
-        if (piece && piece.row===r && piece.col===c) highlight = 'selected';
-        else if (state.reachable.find(x => x.row===r && x.col===c)) highlight = 'reachable';
-      }
-      if (state.retreatPiece && state.retreatOptions.find(o => o.row===r && o.col===c)) {
-        highlight = 'retreat';
-      }
-      
-      let fillColor = fill;
-      let strokeColor = stroke;
-      let strokeWidth = 1;
-      
-      if (highlight === 'selected') { strokeColor = '#f0c040'; strokeWidth = 3; }
-      else if (highlight === 'reachable') { fillColor = lighten(fill); strokeColor = '#ffffff'; strokeWidth = 2; }
-      else if (highlight === 'retreat') { strokeColor = '#ff9800'; strokeWidth = 3; }
-      
-      html += `<polygon points="${pts}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" 
-        class="hex" data-r="${r}" data-c="${c}" style="cursor:pointer"/>`;
-      
-      // City marker
-      if (t === 2) {
-        html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" 
-          font-size="14" fill="#ffcc00" style="pointer-events:none;user-select:none">🏰</text>`;
-      }
-      // Mountain marker
-      if (t === 4) {
-        html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" 
-          font-size="12" fill="#d4c0a0" style="pointer-events:none;user-select:none">▲</text>`;
-      }
-      // Forest marker
-      if (t === 3) {
-        html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle" 
-          font-size="12" fill="#a5d6a7" style="pointer-events:none;user-select:none">🌲</text>`;
-      }
-    }
-  }
-  
-  // Draw river edges
-  for (const [r1,c1,r2,c2] of RIVERS) {
-    const a = hexCenter(c1,r1), b = hexCenter(c2,r2);
-    const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
-    html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" 
-      stroke="#4fc3f7" stroke-width="3" stroke-dasharray="4,3" opacity="0.7" style="pointer-events:none"/>`;
-  }
-  
-  // Draw pieces
-  for (const piece of state.pieces) {
-    const {x, y} = hexCenter(piece.col, piece.row);
-    const color = piece.player === 'blue' ? '#1565c0' : '#b71c1c';
-    const lightColor = piece.player === 'blue' ? '#64b5f6' : '#ef9a9a';
-    const isSelected = state.selected === piece.id;
-    const hasMoved = piece.moved;
-    
-    html += `<circle cx="${x}" cy="${y}" r="${HEX_SIZE*0.45}" 
-      fill="${color}" stroke="${isSelected ? '#f0c040' : lightColor}" stroke-width="${isSelected?3:1.5}"
-      opacity="${hasMoved ? 0.6 : 1}"
-      class="piece" data-id="${piece.id}" style="cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5))"/>`;
-    
-    // Combat value
-    const cv = terrainCombat(MAP_TERRAIN[piece.row][piece.col]);
-    html += `<text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="middle"
-      font-size="11" font-weight="bold" fill="white" font-family="Cinzel,serif"
-      style="pointer-events:none;user-select:none">${cv}</text>`;
-  }
-  
-  svg.innerHTML = html;
-  
-  // Attach events
-  svg.querySelectorAll('.hex').forEach(el => {
-    el.addEventListener('click', () => {
-      const r = parseInt(el.dataset.r), c = parseInt(el.dataset.c);
-      hexClick(r, c);
-    });
-  });
-  
-  svg.querySelectorAll('.piece').forEach(el => {
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = parseInt(el.dataset.id);
-      pieceClick(id);
-    });
-  });
-}
-
-function lighten(hex) {
-  // Simple lighten
-  const r = parseInt(hex.slice(1,3),16);
-  const g = parseInt(hex.slice(3,5),16);
-  const b = parseInt(hex.slice(5,7),16);
-  const lr = Math.min(255, r+60), lg = Math.min(255,g+60), lb = Math.min(255,b+60);
-  return `rgb(${lr},${lg},${lb})`;
-}
-
-function hexClick(r, c) {
-  if (state.retreatPiece) {
-    chooseRetreat(r, c);
-    return;
-  }
-  
-  if (state.phase === 'placement') {
-    placePiece(r, c);
-    return;
-  }
-  
-  if (state.phase === 'movement') {
-    if (state.selected) {
-      const occupant = getPiece(r, c);
-      if (occupant && occupant.player === state.turn) {
-        // Select different own piece
-        selectPiece(occupant.id);
+  for (let i = 1; i <= NUM_SLOTS; i++) {
+    const snap = saves[i];
+    const slotLabel = `${i}`;
+    if (snap) {
+      const d = new Date(snap.timestamp);
+      const dateStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      const bc = snap.state.pieces.filter(p => p.player==='blue' && MAP_TERRAIN[p.row][p.col]===2).length;
+      const rc = snap.state.pieces.filter(p => p.player==='red' && MAP_TERRAIN[p.row][p.col]===2).length;
+      const meta = t('slMeta', snap.state.turn, snap.state.phase, bc, rc);
+      const cpuLabel = snap.cpuMode && snap.cpuMode !== 'human' ? ` 🤖${snap.cpuMode.replace('cpu','')}` : '';
+      html += `<div class="sl-slot">
+        <div class="sl-slot-num">${slotLabel}</div>
+        <div class="sl-slot-info">
+          <div class="sl-slot-title">${dateStr}${cpuLabel}</div>
+          <div class="sl-slot-meta">${meta}</div>
+        </div>`;
+      if (slCurrentTab === 'save') {
+        html += `<button class="sl-act primary" onclick="doSave(${i})">${t('slSave')}</button>
+                 <button class="sl-act danger" onclick="doDelete(${i})">${t('slDelete')}</button>`;
       } else {
-        movePiece(r, c);
+        html += `<button class="sl-act primary" onclick="doLoad(${i})">${t('slLoad')}</button>
+                 <button class="sl-act danger" onclick="doDelete(${i})">${t('slDelete')}</button>`;
       }
-    }
-  }
-}
-
-function pieceClick(id) {
-  const piece = getPieceById(id);
-  if (!piece) return;
-  
-  if (state.retreatPiece) return;
-  
-  if (state.phase === 'movement' && piece.player === state.turn) {
-    selectPiece(id);
-  }
-}
-
-function renderHUD() {
-  document.getElementById('blue-cities').textContent = countCities('blue');
-  document.getElementById('red-cities').textContent = countCities('red');
-  document.getElementById('blue-pieces').textContent = countPieces('blue');
-  document.getElementById('red-pieces').textContent = countPieces('red');
-  
-  const ti = document.getElementById('turn-indicator');
-  if (state.turn === 'blue') {
-    ti.textContent = 'JOUEUR BLEU';
-    ti.className = 'blue-turn';
-  } else {
-    ti.textContent = 'JOUEUR ROUGE';
-    ti.className = 'red-turn';
-  }
-  
-  let phaseText = '';
-  if (state.retreatPiece) {
-    phaseText = '⚠ Choisissez un recul!';
-  } else if (state.phase === 'placement') {
-    const rem = 10 - state.placedCount[state.turn];
-    phaseText = `Pose: ${rem} pièces restantes`;
-  } else {
-    phaseText = 'Phase de déplacement';
-  }
-  document.getElementById('phase-display').textContent = phaseText;
-}
-
-function updateSelectedInfo(piece) {
-  const el = document.getElementById('selected-info');
-  if (state.retreatPiece) {
-    el.innerHTML = `<strong style="color:#ff9800">⚠ Retraite!</strong><br>Cliquez sur une case en surbrillance pour reculer.`;
-    return;
-  }
-  if (!piece) {
-    if (state.phase === 'placement') {
-      el.innerHTML = `Cliquez sur une case libre pour poser une pièce.<br><em>Max 4 villes pendant la pose.</em>`;
+      html += `</div>`;
     } else {
-      el.innerHTML = `Cliquez sur votre pièce pour la sélectionner, puis sur la destination.`;
+      html += `<div class="sl-slot">
+        <div class="sl-slot-num">${slotLabel}</div>
+        <div class="sl-slot-info"><div class="sl-slot-empty">${t('slEmpty')}</div></div>`;
+      if (slCurrentTab === 'save') {
+        html += `<button class="sl-act primary" onclick="doSave(${i})">${t('slSave')}</button>`;
+      } else {
+        html += `<button class="sl-act" disabled style="opacity:0.3">${t('slLoad')}</button>`;
+      }
+      html += `</div>`;
     }
-    return;
   }
-  const t = MAP_TERRAIN[piece.row][piece.col];
-  const pts = 5 - (piece.movedPoints||0);
-  el.innerHTML = `<strong>${piece.player==='blue'?'🔵 Bleu':'🔴 Rouge'}</strong><br>
-    Case: ${terrainName(t)} (coût ${terrainCost(t)})<br>
-    Valeur combat: ${terrainCombat(t)}<br>
-    Points restants: ${pts}<br>
-    ${piece.moved ? '<em style="color:#aaa">A déjà bougé</em>' : ''}`;
+  container.innerHTML = html;
 }
 
-function renderLog() {
-  const el = document.getElementById('log');
-  el.innerHTML = state.log.slice(0,20).map(e => 
-    `<div class="log-entry ${e.cls||''}">${e.msg}</div>`
-  ).join('');
+function showSlToast(msg) {
+  const el = document.getElementById('saveload-toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 2200);
 }
+
+function doSave(slot) {
+  saveGame(slot);
+  showSlToast(t('slSaved'));
+  renderSaveLoadModal();
+}
+
+function doLoad(slot) {
+  if (loadGame(slot)) {
+    showSlToast(t('slLoaded'));
+    renderSaveLoadModal();
+    setTimeout(() => {
+      closeSaveLoad();
+      applyI18n();
+      renderAll();
+    }, 900);
+  }
+}
+
+function doDelete(slot) {
+  if (confirm(t('slConfirmDelete'))) {
+    deleteSlot(slot);
+    showSlToast(t('slDeleted'));
+    renderSaveLoadModal();
+  }
+}
+
+document.querySelectorAll('.sl-tab').forEach(b => {
+  b.addEventListener('click', () => {
+    slCurrentTab = b.dataset.sltab;
+    renderSaveLoadModal();
+  });
+});
+document.getElementById('saveload-close').addEventListener('click', closeSaveLoad);
+document.getElementById('saveload-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('saveload-overlay')) closeSaveLoad();
+});
 
 // ===================== CONTROLS =====================
-document.getElementById('btn-end-turn').addEventListener('click', () => {
-  if (state.retreatPiece) { addLog('❌ Résolvez le recul d\'abord!', ''); return; }
-  endTurn();
-});
+document.getElementById('btn-end-turn').addEventListener('click',()=>{if(state.turn==='red'&&isRedCpu())return;if(state.retreatPiece){addLogK('logResolveRetreatFirst');return;}endTurn();});
+document.getElementById('btn-deselect').addEventListener('click',()=>{state.selected=null;state.reachable=[];renderAll();});
+document.getElementById('btn-saveload').addEventListener('click', openSaveLoad);
+document.getElementById('btn-reset').addEventListener('click',resetGame);
 
-document.getElementById('btn-deselect').addEventListener('click', () => {
-  state.selected = null;
-  state.reachable = [];
-  renderAll();
-});
-
-document.getElementById('btn-reset').addEventListener('click', resetGame);
-
-function resetGame() {
-  document.getElementById('msg-overlay').classList.remove('show');
-  initState();
-  addLog('🎮 Nouvelle partie! Bleu place en premier.', 'log-blue');
-  renderAll();
-}
+function resetGame(){document.getElementById('msg-overlay').classList.remove('show');document.getElementById('cpu-thinking').style.display='none';initState();addLogK('logNewGame','log-blue');applyI18n();renderAll();}
 
 // ===================== INIT =====================
 initState();
-addLog('🎮 Bienvenue! Bleu place en premier. Max 4 villes par joueur.', 'log-blue');
+addLogK('logWelcome','log-blue');
+applyI18n();
 renderAll();
 </script>
 </body>
